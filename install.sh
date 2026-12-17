@@ -94,6 +94,7 @@ if command -v curl >/dev/null 2>&1; then
   esac
 fi
 cp "$REPO"/src/*.py "$INSTALL_DIR/"
+cp "$REPO/VERSION" "$INSTALL_DIR/"
 cp "$REPO/tools/opencode_config.py" "$REPO/tools/render_plugin.py" "$INSTALL_DIR/"
 cp "$REPO/plugin/package.json" "$INSTALL_DIR/plugin/"
 cp "$REPO/plugin/gui/plugin.toml" "$REPO/plugin/gui/init.template.js" "$INSTALL_DIR/plugin/gui/"
@@ -105,7 +106,7 @@ if [ ! -x "$INSTALL_DIR/.venv/bin/python" ]; then
   "$PY" -m venv "$INSTALL_DIR/.venv"
 fi
 VPY="$INSTALL_DIR/.venv/bin/python"
-say "Installing packages (kokoro-onnx, faster-whisper, sounddevice, mcp, pynput)..."
+say "Installing packages (kokoro-onnx, faster-whisper, sounddevice...)"
 "$VPY" -m pip install --quiet --upgrade pip
 "$VPY" -m pip install --quiet -r "$REPO/requirements.txt"
 

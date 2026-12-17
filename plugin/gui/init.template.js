@@ -13,6 +13,9 @@ const DEFAULT_PORT = 38217 // the service port unless it was changed in Settings
 const DIR = __VOICE_DIR__         // install folder
 const PYTHON = __VOICE_PYTHON__   // interpreter that starts the service (windowless on Windows)
 const CTL = __VOICE_CTL__         // voice_ctl.py: start / stop / restart / set the port of the service
+const UPDATER = __VOICE_UPDATER__ // voice_update.py: check for and install a newer release
+const VERSION = __VOICE_VERSION__ // installed version (the VERSION file)
+const REPO = "tjgazel/opencode-local-voice"
 
 // Built-in texts. Add a language by copying "en" under its two-letter code (see README).
 const TEXTS = {
@@ -46,6 +49,22 @@ const TEXTS = {
     "settings.port": "Port",
     "settings.port.desc": "Local port of the voice service (1024 to 65535). Change it if another program uses this one; the service restarts.",
     "settings.apply": "Apply",
+    "settings.update": "Plugin version",
+    "settings.update.installed": "Installed:",
+    "settings.update.desc": "Checks the project's latest release on GitHub. It only installs after you press Update; your settings and models are kept.",
+    "settings.update.check": "Check for updates",
+    "settings.update.checking": "Checking…",
+    "settings.update.uptodate": "You have the latest version.",
+    "settings.update.available": "New version available:",
+    "settings.update.availableunknown": "A new version is available.",
+    "settings.update.button": "Update to",
+    "settings.update.buttonunknown": "Update",
+    "settings.update.updating": "Updating… this can take a few minutes.",
+    "settings.update.done": "Updated. Quit and reopen OpenCode to use the new version.",
+    "settings.update.failed": "Could not update. See update.log in the install folder.",
+    "toast.updated": "Plugin updated. Quit and reopen OpenCode to finish.",
+    "toast.updatefail": "Could not update the plugin. See update.log in the install folder.",
+    "toast.updatenet": "Could not reach GitHub. Check your connection.",
     "toast.badport": "The port must be a number from 1024 to 65535.",
     "toast.portfail": "Could not change the port. It may be in use by another program.",
     "toast.title": "Local Voice",
@@ -84,6 +103,22 @@ const TEXTS = {
     "settings.port": "Porta",
     "settings.port.desc": "Porta local do serviço de voz (1024 a 65535). Troque se outro programa usar esta; o serviço reinicia.",
     "settings.apply": "Aplicar",
+    "settings.update": "Versão do plugin",
+    "settings.update.installed": "Instalada:",
+    "settings.update.desc": "Consulta a última versão do projeto no GitHub. Só instala depois que você clicar em Atualizar; suas configurações e modelos são mantidos.",
+    "settings.update.check": "Verificar atualizações",
+    "settings.update.checking": "Verificando…",
+    "settings.update.uptodate": "Você está com a versão mais recente.",
+    "settings.update.available": "Nova versão disponível:",
+    "settings.update.availableunknown": "Há uma nova versão disponível.",
+    "settings.update.button": "Atualizar para",
+    "settings.update.buttonunknown": "Atualizar",
+    "settings.update.updating": "Atualizando… isso pode levar alguns minutos.",
+    "settings.update.done": "Atualizado. Feche e abra o OpenCode para usar a nova versão.",
+    "settings.update.failed": "Não foi possível atualizar. Veja o update.log na pasta de instalação.",
+    "toast.updated": "Plugin atualizado. Feche e abra o OpenCode para concluir.",
+    "toast.updatefail": "Não foi possível atualizar o plugin. Veja o update.log na pasta de instalação.",
+    "toast.updatenet": "Não foi possível acessar o GitHub. Verifique a conexão.",
     "toast.badport": "A porta deve ser um número de 1024 a 65535.",
     "toast.portfail": "Não consegui trocar a porta. Ela pode estar em uso por outro programa.",
     "toast.title": "Voz local",
@@ -122,6 +157,22 @@ const TEXTS = {
     "settings.port": "Puerto",
     "settings.port.desc": "Puerto local del servicio de voz (1024 a 65535). Cámbialo si otro programa usa este; el servicio se reinicia.",
     "settings.apply": "Aplicar",
+    "settings.update": "Versión del plugin",
+    "settings.update.installed": "Instalada:",
+    "settings.update.desc": "Consulta la última versión del proyecto en GitHub. Solo se instala cuando pulsas Actualizar; tus ajustes y modelos se conservan.",
+    "settings.update.check": "Buscar actualizaciones",
+    "settings.update.checking": "Comprobando…",
+    "settings.update.uptodate": "Tienes la versión más reciente.",
+    "settings.update.available": "Nueva versión disponible:",
+    "settings.update.availableunknown": "Hay una nueva versión disponible.",
+    "settings.update.button": "Actualizar a",
+    "settings.update.buttonunknown": "Actualizar",
+    "settings.update.updating": "Actualizando… puede tardar unos minutos.",
+    "settings.update.done": "Actualizado. Cierra y abre OpenCode para usar la nueva versión.",
+    "settings.update.failed": "No se pudo actualizar. Mira update.log en la carpeta de instalación.",
+    "toast.updated": "Plugin actualizado. Cierra y abre OpenCode para terminar.",
+    "toast.updatefail": "No se pudo actualizar el plugin. Mira update.log en la carpeta de instalación.",
+    "toast.updatenet": "No se pudo acceder a GitHub. Revisa la conexión.",
     "toast.badport": "El puerto debe ser un número de 1024 a 65535.",
     "toast.portfail": "No se pudo cambiar el puerto. Puede estar en uso por otro programa.",
     "toast.title": "Voz local",
@@ -256,6 +307,88 @@ module.exports = plugin.defineWindow((ctx) => {
     await refreshState()
     serviceBusy = ""
     touch()
+  }
+
+  // ---- plugin updates: look for a newer release on GitHub; install it only after the user presses the button
+  let upd = { state: "idle", latest: "" } // idle | checking | uptodate | available | updating | done | failed
+  const parseVer = (v) => {
+    const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || "").trim())
+    return m ? [+m[1], +m[2], +m[3]] : null
+  }
+  const isNewer = (a, b) => {
+    for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i] }
+    return false
+  }
+  // voice_update.py runs windowless, so only its exit code comes back: 0 ok/up to date, 10 newer exists, 2..5 problems
+  const runUpdater = async (args, timeout) => {
+    return await Process.RunAsync({ program: PYTHON, args: [UPDATER].concat(args), cwd: DIR, timeout })
+  }
+
+  const checkUpdate = async () => {
+    if (upd.state === "checking" || upd.state === "updating") return
+    upd = { state: "checking", latest: "" }
+    touch()
+    let state = "failed"
+    let latest = ""
+    try {
+      const r = await Http.FetchAsync({ url: "https://api.github.com/repos/" + REPO + "/releases/latest", method: "GET", timeout: 20 })
+      if (r.ok && r.json && r.json.tag_name) {
+        latest = String(r.json.tag_name)
+        const a = parseVer(latest), b = parseVer(VERSION)
+        state = a && b && isNewer(a, b) ? "available" : "uptodate"
+      }
+    } catch (e) {}
+    if (state === "failed") {
+      // no answer (no release yet, or the plugin may not reach GitHub): let the updater script ask
+      let out = null
+      try { out = await runUpdater(["check"], 40) } catch (e) {}
+      if (out && out.code === 10) { state = "available"; latest = "" }
+      else if (out && out.code === 0) state = "uptodate"
+      else Toast.Error(tr("toast.title"), tr("toast.updatenet"))
+    }
+    upd = { state: state === "failed" ? "idle" : state, latest }
+    touch()
+  }
+
+  const doUpdate = async () => {
+    if (upd.state !== "available") return
+    const latest = upd.latest
+    upd = { state: "updating", latest }
+    touch()
+    let out = null
+    try { out = await runUpdater(latest ? ["apply", latest] : ["apply"], 900) } catch (e) {}
+    startedService = false // the installer stops the voice service; it starts again on use
+    if (out && out.code === 0) {
+      upd = { state: "done", latest }
+      Toast.Success(tr("toast.title"), tr("toast.updated"))
+    } else {
+      upd = { state: "failed", latest }
+      Toast.Error(tr("toast.title"), out && out.code === 3 ? tr("toast.updatenet") : tr("toast.updatefail"))
+    }
+    touch()
+  }
+
+  const updateStatus = () => {
+    switch (upd.state) {
+      case "checking": return tr("settings.update.checking")
+      case "uptodate": return tr("settings.update.uptodate")
+      case "available": return upd.latest ? tr("settings.update.available") + " " + upd.latest.replace(/^v/, "") : tr("settings.update.availableunknown")
+      case "updating": return tr("settings.update.updating")
+      case "done": return tr("settings.update.done")
+      case "failed": return tr("settings.update.failed")
+      default: return ""
+    }
+  }
+  const updateButtons = () => {
+    const busy = upd.state === "checking" || upd.state === "updating"
+    const list = [ui.button({ text: tr("settings.update.check"), size: "small", disabled: busy || upd.state === "done", loading: upd.state === "checking", onPress: () => { checkUpdate() } })]
+    if (upd.state === "available" || upd.state === "updating") {
+      list.push(ui.button({
+        text: upd.latest ? tr("settings.update.button") + " " + upd.latest.replace(/^v/, "") : tr("settings.update.buttonunknown"),
+        size: "small", variant: "primary", disabled: upd.state === "updating", loading: upd.state === "updating", onPress: () => { doUpdate() },
+      }))
+    }
+    return list
   }
 
   const refreshState = async () => {
@@ -434,7 +567,10 @@ module.exports = plugin.defineWindow((ctx) => {
       id: "local-voice",
       title: tr("settings.title"),
       page: "general",
-      entries: [{ id: "voice", title: tr("settings.voice"), description: tr("settings.voice.desc"), keywords: tr("settings.voice.keywords") }],
+      entries: [
+        { id: "voice", title: tr("settings.voice"), description: tr("settings.voice.desc"), keywords: tr("settings.voice.keywords") },
+        { id: "update", title: tr("settings.update"), description: tr("settings.update.desc"), keywords: "update upgrade version release github atualizar versão actualizar" },
+      ],
       // same look as the app's own sections: a heading, then a card of rows
       render: () => ui.col({ gap: 12, pt: 24 }, [
         ui.text(tr("settings.title"), { weight: "semibold" }),
@@ -466,6 +602,13 @@ module.exports = plugin.defineWindow((ctx) => {
               ui.field({ editor: portEditor, size: "small", w: 90, disabled: !!serviceBusy, onSubmit: (ev) => { applyPort(ev.text) } }),
               ui.button({ text: tr("settings.apply"), size: "small", disabled: !!serviceBusy, loading: serviceBusy === "port", onPress: () => { applyPort(portEditor.Text()) } }),
             ])
+          ),
+          ui.settingsRow(
+            {
+              id: "update", title: tr("settings.update"),
+              description: tr("settings.update.installed") + " " + VERSION + (updateStatus() ? " · " + updateStatus() : "") + ". " + tr("settings.update.desc"),
+            },
+            ui.row({ gap: 8 }, updateButtons())
           ),
         ]),
       ]),

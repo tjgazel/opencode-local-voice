@@ -62,6 +62,7 @@ try {
 } catch { }
 
 Copy-Item (Join-Path $Repo "src\*.py") $InstallDir -Force
+Copy-Item (Join-Path $Repo "VERSION") $InstallDir -Force
 Copy-Item (Join-Path $Repo "tools\opencode_config.py") $InstallDir -Force
 $pluginDst = Join-Path $InstallDir "plugin"
 New-Item -ItemType Directory -Force (Join-Path $pluginDst "gui\icons") | Out-Null
@@ -78,7 +79,7 @@ if (-not (Test-Path (Join-Path $venv "Scripts\python.exe"))) {
     & $py[0] @($py[1..($py.Count - 1)] + @("-m", "venv", $venv))
 }
 $vpy = Join-Path $venv "Scripts\python.exe"
-Say "Installing packages (kokoro-onnx, faster-whisper, sounddevice, mcp)..."
+Say "Installing packages (kokoro-onnx, faster-whisper, sounddevice...)"
 & $vpy -m pip install --quiet --upgrade pip
 & $vpy -m pip install --quiet -r (Join-Path $Repo "requirements.txt")
 if ($LASTEXITCODE -ne 0) { throw "Could not install the Python packages." }
