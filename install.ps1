@@ -3,8 +3,9 @@
 
   Usage (PowerShell):   .\install.ps1
   Options:
-    -InstallDir <folder>   where to install (default: %USERPROFILE%\.opencode-voice)
     -ConfigPath <file>     opencode.json to change (default: %USERPROFILE%\.config\opencode\opencode.json)
+    -InstallDir <folder>   where to install (default: a "local-voice" folder next to opencode.json,
+                           i.e. %USERPROFILE%\.config\opencode\local-voice)
     -NoRegister            do not touch opencode.json (you register the MCP server and plugin by hand)
     -SkipModels            do not download the models now (Whisper downloads itself on first use)
     -Voice <name>          Kokoro voice, e.g. pf_dora (default, Brazilian Portuguese), af_heart (US English),
@@ -12,8 +13,8 @@
     -WhisperModel <name>   speech-recognition size: tiny, base, small (default), medium, large-v3
 #>
 param(
-    [string]$InstallDir = (Join-Path $env:USERPROFILE ".opencode-voice"),
     [string]$ConfigPath = (Join-Path $env:USERPROFILE ".config\opencode\opencode.json"),
+    [string]$InstallDir = (Join-Path (Split-Path -Parent $ConfigPath) "local-voice"),
     [switch]$NoRegister,
     [switch]$SkipModels,
     [string]$Voice = "",
@@ -44,6 +45,22 @@ Say ("Python: " + (& $py[0] @($py[1..($py.Count - 1)] + @("--version"))))
 # ---- 2. Copy files
 Say "Installing into $InstallDir"
 New-Item -ItemType Directory -Force $InstallDir | Out-Null
+
+# Updating? Stop this install's running voice service, so the new code is the one that runs afterwards.
+$port = 38217
+try {
+    $cfgFile = Join-Path $InstallDir "voice_config.json"
+    if (Test-Path $cfgFile) { $p = (Get-Content $cfgFile -Raw | ConvertFrom-Json).port; if ($p) { $port = [int]$p } }
+} catch { }
+try {
+    $h = Invoke-RestMethod "http://127.0.0.1:$port/health" -TimeoutSec 2
+    if ($h.dir -and ((Resolve-Path $h.dir).Path.TrimEnd('\') -ieq (Resolve-Path $InstallDir).Path.TrimEnd('\'))) {
+        Say "Stopping the running voice service (it starts again when you use it)"
+        Invoke-RestMethod "http://127.0.0.1:$port/quit" -Method Post -Body "{}" -ContentType "application/json" -TimeoutSec 3 | Out-Null
+        Start-Sleep -Seconds 2
+    }
+} catch { }
+
 Copy-Item (Join-Path $Repo "src\*.py") $InstallDir -Force
 Copy-Item (Join-Path $Repo "tools\opencode_config.py") $InstallDir -Force
 $pluginDst = Join-Path $InstallDir "plugin"

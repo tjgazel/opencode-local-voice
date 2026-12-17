@@ -8,11 +8,11 @@
 const plugin = require("@opencode/plugin")
 const ui = require("@opencode/ui")
 
-const BASE_URL = "http://127.0.0.1:38217"
+const DEFAULT_PORT = 38217 // the service port unless it was changed in Settings (kept in voice_config.json)
 // The installer (tools/render_plugin.py) fills these in for this machine:
 const DIR = __VOICE_DIR__         // install folder
 const PYTHON = __VOICE_PYTHON__   // interpreter that starts the service (windowless on Windows)
-const SERVICE = __VOICE_SERVICE__ // the service script
+const CTL = __VOICE_CTL__         // voice_ctl.py: start / stop / restart / set the port of the service
 
 // Built-in texts. Add a language by copying "en" under its two-letter code (see README).
 const TEXTS = {
@@ -36,6 +36,18 @@ const TEXTS = {
     "settings.voice.desc": "The voice that reads the replies aloud. The speech language follows the voice. The list appears once the voice service is running.",
     "settings.voice.placeholder": "Choose a voice",
     "settings.voice.keywords": "voice speech tts speak kokoro language",
+    "settings.service": "Voice service",
+    "settings.service.desc": "If voice stops working or hangs, restart it here.",
+    "settings.service.running": "Running on port",
+    "settings.service.stopped": "Stopped",
+    "settings.start": "Start",
+    "settings.stop": "Stop",
+    "settings.restart": "Restart",
+    "settings.port": "Port",
+    "settings.port.desc": "Local port of the voice service (1024 to 65535). Change it if another program uses this one; the service restarts.",
+    "settings.apply": "Apply",
+    "toast.badport": "The port must be a number from 1024 to 65535.",
+    "toast.portfail": "Could not change the port. It may be in use by another program.",
     "toast.title": "Local Voice",
     "toast.nostart": "Could not start the voice service. See voice.log in the install folder.",
     "toast.nomic": "Could not open the microphone.",
@@ -62,6 +74,18 @@ const TEXTS = {
     "settings.voice.desc": "A voz que lê as respostas em voz alta. O idioma da fala acompanha a voz. A lista aparece quando o serviço de voz está no ar.",
     "settings.voice.placeholder": "Escolha uma voz",
     "settings.voice.keywords": "voz fala tts falar kokoro idioma voice",
+    "settings.service": "Serviço de voz",
+    "settings.service.desc": "Se a voz parar de funcionar ou travar, reinicie por aqui.",
+    "settings.service.running": "Em execução na porta",
+    "settings.service.stopped": "Parado",
+    "settings.start": "Iniciar",
+    "settings.stop": "Parar",
+    "settings.restart": "Reiniciar",
+    "settings.port": "Porta",
+    "settings.port.desc": "Porta local do serviço de voz (1024 a 65535). Troque se outro programa usar esta; o serviço reinicia.",
+    "settings.apply": "Aplicar",
+    "toast.badport": "A porta deve ser um número de 1024 a 65535.",
+    "toast.portfail": "Não consegui trocar a porta. Ela pode estar em uso por outro programa.",
     "toast.title": "Voz local",
     "toast.nostart": "Não consegui iniciar o serviço de voz. Veja voice.log na pasta de instalação.",
     "toast.nomic": "Não consegui abrir o microfone.",
@@ -88,6 +112,18 @@ const TEXTS = {
     "settings.voice.desc": "La voz que lee las respuestas en voz alta. El idioma del habla sigue a la voz. La lista aparece cuando el servicio de voz está activo.",
     "settings.voice.placeholder": "Elige una voz",
     "settings.voice.keywords": "voz habla tts hablar kokoro idioma voice",
+    "settings.service": "Servicio de voz",
+    "settings.service.desc": "Si la voz deja de funcionar o se cuelga, reinícialo aquí.",
+    "settings.service.running": "En ejecución en el puerto",
+    "settings.service.stopped": "Detenido",
+    "settings.start": "Iniciar",
+    "settings.stop": "Detener",
+    "settings.restart": "Reiniciar",
+    "settings.port": "Puerto",
+    "settings.port.desc": "Puerto local del servicio de voz (1024 a 65535). Cámbialo si otro programa usa este; el servicio se reinicia.",
+    "settings.apply": "Aplicar",
+    "toast.badport": "El puerto debe ser un número de 1024 a 65535.",
+    "toast.portfail": "No se pudo cambiar el puerto. Puede estar en uso por otro programa.",
     "toast.title": "Voz local",
     "toast.nostart": "No se pudo iniciar el servicio de voz. Mira voice.log en la carpeta de instalación.",
     "toast.nomic": "No se pudo abrir el micrófono.",
@@ -146,8 +182,21 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
+  // The service port: saved by the plugin (Store) and in voice_config.json (read by the service and the MCP server).
+  // Both are changed together from Settings > Local Voice > Port.
+  let portStore = null
+  try { portStore = ctx.GetService("Store").Value("port", DEFAULT_PORT) } catch (e) {}
+  let port = (portStore && portStore.Get()) || DEFAULT_PORT
+  const portEditor = ctx.CreateEditor(String(port))
+  let serviceBusy = "" // "", "start", "stop", "restart", "port": a settings button is working
+
   const api = async (method, path, json, timeout) => {
-    return await Http.FetchAsync({ url: BASE_URL + path, method, json, timeout: timeout || 10 })
+    return await Http.FetchAsync({ url: "http://127.0.0.1:" + port + path, method, json, timeout: timeout || 10 })
+  }
+
+  // voice_ctl.py starts, stops and restarts the service, and can end it when it hangs. Its exit code says if it worked.
+  const runCtl = async (args, timeout) => {
+    return await Process.RunAsync({ program: PYTHON, args: [CTL].concat(args), cwd: DIR, timeout: timeout || 30 })
   }
 
   const ensureService = async () => {
@@ -158,22 +207,55 @@ module.exports = plugin.defineWindow((ctx) => {
     busy = "starting"
     touch()
     try {
-      Process.Spawn({ program: PYTHON, args: [SERVICE], cwd: DIR, detached: true })
+      await runCtl(["start"], 45)
     } catch (e) {
       Toast.Error(tr("toast.title"), tr("toast.spawn") + e)
       busy = ""
       touch()
       return false
     }
-    for (let i = 0; i < 40; i++) {
-      await task.wait(0.5)
-      const r = await api("GET", "/health", undefined, 2)
-      if (r.ok) { busy = ""; touch(); return true }
-    }
+    const r = await api("GET", "/health", undefined, 3)
     busy = ""
     touch()
+    if (r.ok) return true
     Toast.Error(tr("toast.title"), tr("toast.nostart"))
     return false
+  }
+
+  // ---- settings buttons: start / stop / restart / change the port
+  const serviceAction = async (kind, args) => {
+    if (serviceBusy) return
+    serviceBusy = kind
+    touch()
+    let out = null
+    try { out = await runCtl(args, 60) } catch (e) {}
+    startedService = false
+    await refreshState()
+    serviceBusy = ""
+    touch()
+    if ((kind === "start" || kind === "restart") && !st.online) Toast.Error(tr("toast.title"), tr("toast.nostart"))
+    return out
+  }
+
+  const applyPort = async (text) => {
+    const n = parseInt(String(text).trim(), 10)
+    if (!(n >= 1024 && n <= 65535)) { Toast.Error(tr("toast.title"), tr("toast.badport")); return }
+    if (n === port || serviceBusy) return
+    serviceBusy = "port"
+    touch()
+    let out = null
+    try { out = await runCtl(["set-port", String(n)], 90) } catch (e) {}
+    if (out && out.ok) {
+      port = n
+      if (portStore) portStore.Set(n)
+      startedService = false
+    } else {
+      Toast.Error(tr("toast.title"), tr("toast.portfail"))
+    }
+    portEditor.SetText(String(port))
+    await refreshState()
+    serviceBusy = ""
+    touch()
   }
 
   const refreshState = async () => {
@@ -366,6 +448,24 @@ module.exports = plugin.defineWindow((ctx) => {
               options: (voices || []).map((v) => ({ value: v.id, label: voiceLabel(v) })),
               onChange: (ev) => { chooseVoice(ev.value) },
             })
+          ),
+          ui.settingsRow(
+            {
+              id: "service", title: tr("settings.service"),
+              description: (st.online ? tr("settings.service.running") + " " + port : tr("settings.service.stopped")) + ". " + tr("settings.service.desc"),
+            },
+            ui.row({ gap: 8 }, [
+              ui.button({ text: tr("settings.start"), size: "small", disabled: !!serviceBusy, loading: serviceBusy === "start", onPress: () => { serviceAction("start", ["start"]) } }),
+              ui.button({ text: tr("settings.stop"), size: "small", disabled: !!serviceBusy, loading: serviceBusy === "stop", onPress: () => { serviceAction("stop", ["stop"]) } }),
+              ui.button({ text: tr("settings.restart"), size: "small", disabled: !!serviceBusy, loading: serviceBusy === "restart", onPress: () => { serviceAction("restart", ["restart"]) } }),
+            ])
+          ),
+          ui.settingsRow(
+            { id: "port", title: tr("settings.port"), description: tr("settings.port.desc") },
+            ui.row({ gap: 8 }, [
+              ui.field({ editor: portEditor, size: "small", w: 90, disabled: !!serviceBusy, onSubmit: (ev) => { applyPort(ev.text) } }),
+              ui.button({ text: tr("settings.apply"), size: "small", disabled: !!serviceBusy, loading: serviceBusy === "port", onPress: () => { applyPort(portEditor.Text()) } }),
+            ])
           ),
         ]),
       ]),

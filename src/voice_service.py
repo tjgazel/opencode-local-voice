@@ -18,11 +18,12 @@ import numpy as np
 import sounddevice as sd
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-PORT = 38217
+PID_PATH = os.path.join(BASE, "voice.pid")
 CONFIG_PATH = os.path.join(BASE, "voice_config.json")
 LOG_PATH = os.path.join(BASE, "voice.log")
 
 DEFAULTS = {
+    "port": 38217,             # local port of this service (127.0.0.1 only); change it in Settings if another program uses it
     "auto_speak": False,       # spoken replies (the on/off button)
     "language": "pt-br",       # Kokoro language: pt-br, en-us, en-gb, es, fr-fr, it, ja, cmn, hi
     "voice": "pf_dora",        # pt-br: pf_dora, pm_alex, pm_santa | en-us: af_heart, af_bella, am_adam ...
@@ -73,6 +74,10 @@ def save_cfg(cfg):
 
 
 CFG = load_cfg()
+try:
+    PORT = int(CFG.get("port") or 38217)
+except (TypeError, ValueError):
+    PORT = 38217
 
 
 def phrases():
@@ -516,6 +521,11 @@ class SingleInstanceServer(ThreadingHTTPServer):
 def main():
     srv = SingleInstanceServer(("127.0.0.1", PORT), Handler)
     log.info("voice service up on 127.0.0.1:%d (pid %d)", PORT, os.getpid())
+    try:
+        with open(PID_PATH, "w") as f:      # lets voice_ctl.py end a stuck service
+            f.write(str(os.getpid()))
+    except OSError:
+        pass
     threading.Thread(target=warmup, daemon=True).start()
     start_hotkey()
     srv.serve_forever()

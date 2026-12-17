@@ -12,7 +12,18 @@ import urllib.request
 from mcp.server.fastmcp import FastMCP
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-URL = "http://127.0.0.1:38217"
+
+
+def _url():
+    """The service address; the port comes from voice_config.json (default 38217), read on every call."""
+    port = 38217
+    try:
+        with open(os.path.join(BASE, "voice_config.json"), encoding="utf-8-sig") as f:
+            port = int(json.load(f).get("port") or 38217)
+    except Exception:
+        pass
+    return f"http://127.0.0.1:{port}"
+
 if sys.platform == "win32":
     PYW = os.path.join(BASE, ".venv", "Scripts", "pythonw.exe")   # windowless interpreter
 else:
@@ -23,7 +34,7 @@ mcp = FastMCP("voice")
 
 def _call(path, body=None, timeout=15):
     data = None if body is None else json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(URL + path, data=data, method="GET" if body is None else "POST",
+    req = urllib.request.Request(_url() + path, data=data, method="GET" if body is None else "POST",
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8"))

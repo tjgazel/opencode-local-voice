@@ -1,7 +1,7 @@
 """Render plugin/gui/init.js from init.template.js for this machine.
 
 Usage: python render_plugin.py <template> <output> <install-folder>
-Fills in the install folder, the interpreter that starts the service and the service script,
+Fills in the install folder, the interpreter that starts the service and the control script (voice_ctl.py),
 as proper JavaScript string literals (works for Windows and Linux paths).
 """
 import json
@@ -18,13 +18,13 @@ def main():
         python = os.path.join(install_dir, ".venv", "Scripts", "pythonw.exe")  # windowless
     else:
         python = os.path.join(install_dir, ".venv", "bin", "python")
-    service = os.path.join(install_dir, "voice_service.py")
+    ctl = os.path.join(install_dir, "voice_ctl.py")
 
     with open(template, encoding="utf-8") as f:
         text = f.read()
     text = (text.replace("__VOICE_DIR__", json.dumps(install_dir))
                 .replace("__VOICE_PYTHON__", json.dumps(python))
-                .replace("__VOICE_SERVICE__", json.dumps(service)))
+                .replace("__VOICE_CTL__", json.dumps(ctl)))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)

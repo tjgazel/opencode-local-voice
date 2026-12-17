@@ -2,8 +2,9 @@
 # Installer for opencode-local-voice (Linux).
 #
 # Usage:  ./install.sh [--install-dir DIR] [--config FILE] [--no-register] [--skip-models]
-#   --install-dir DIR   where to install (default: ~/.opencode-voice)
 #   --config FILE       opencode.json to change (default: ${XDG_CONFIG_HOME:-~/.config}/opencode/opencode.json)
+#   --install-dir DIR   where to install (default: a "local-voice" folder next to opencode.json,
+#                       i.e. ~/.config/opencode/local-voice)
 #   --no-register       do not touch opencode.json (register the MCP server and plugin by hand)
 #   --skip-models       do not download the models now (Whisper downloads itself on first use)
 #   --voice NAME        Kokoro voice, e.g. pf_dora (default, Brazilian Portuguese), af_heart (US English), em_alex (Spanish).
@@ -11,7 +12,7 @@
 #   --whisper NAME      speech-recognition size: tiny, base, small (default), medium, large-v3
 set -euo pipefail
 
-INSTALL_DIR="$HOME/.opencode-voice"
+INSTALL_DIR=""
 CONFIG_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
 REGISTER=1
 MODELS=1
@@ -30,6 +31,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+[ -n "$INSTALL_DIR" ] || INSTALL_DIR="$(dirname "$CONFIG_PATH")/local-voice"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 say()  { printf '\033[36m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[33m!!  %s\033[0m\n' "$*"; }
@@ -65,6 +67,23 @@ fi
 # ---- 3. Copy files
 say "Installing into $INSTALL_DIR"
 mkdir -p "$INSTALL_DIR/plugin/gui/icons"
+
+# Updating? Stop this install's running voice service, so the new code is the one that runs afterwards.
+PORT=38217
+if [ -f "$INSTALL_DIR/voice_config.json" ]; then
+  p="$(grep -o '"port": *[0-9]*' "$INSTALL_DIR/voice_config.json" | grep -o '[0-9]*$' || true)"
+  [ -n "$p" ] && PORT="$p"
+fi
+if command -v curl >/dev/null 2>&1; then
+  health="$(curl -fsS --max-time 2 "http://127.0.0.1:$PORT/health" 2>/dev/null || true)"
+  real="$(cd "$INSTALL_DIR" && pwd -P)"
+  case "$health" in
+    *"\"dir\": \"$real\""*|*"\"dir\":\"$real\""*)
+      say "Stopping the running voice service (it starts again when you use it)"
+      curl -fsS --max-time 3 -X POST -H 'Content-Type: application/json' -d '{}' "http://127.0.0.1:$PORT/quit" >/dev/null 2>&1 || true
+      sleep 2 ;;
+  esac
+fi
 cp "$REPO"/src/*.py "$INSTALL_DIR/"
 cp "$REPO/tools/opencode_config.py" "$REPO/tools/render_plugin.py" "$INSTALL_DIR/"
 cp "$REPO/plugin/package.json" "$INSTALL_DIR/plugin/"

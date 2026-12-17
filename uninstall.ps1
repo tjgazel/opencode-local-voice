@@ -8,8 +8,8 @@
   because other programs may use it. Add -RemoveWhisperCache to delete it too.
 #>
 param(
-    [string]$InstallDir = (Join-Path $env:USERPROFILE ".opencode-voice"),
     [string]$ConfigPath = (Join-Path $env:USERPROFILE ".config\opencode\opencode.json"),
+    [string]$InstallDir = (Join-Path (Split-Path -Parent $ConfigPath) "local-voice"),
     [switch]$Yes,
     [switch]$RemoveWhisperCache
 )
@@ -23,11 +23,16 @@ if (-not $Yes) {
 }
 
 Say "Stopping the voice service"
+$port = 38217
+try {
+    $cfgFile = Join-Path $InstallDir "voice_config.json"
+    if (Test-Path $cfgFile) { $p = (Get-Content $cfgFile -Raw | ConvertFrom-Json).port; if ($p) { $port = [int]$p } }
+} catch { }
 try {
     # only stop the service if it belongs to THIS install (do not kill another copy on the same port)
-    $h = Invoke-RestMethod "http://127.0.0.1:38217/health" -TimeoutSec 3
+    $h = Invoke-RestMethod "http://127.0.0.1:$port/health" -TimeoutSec 3
     if ($h.dir -and ((Resolve-Path $h.dir).Path.TrimEnd('\') -ieq (Resolve-Path $InstallDir).Path.TrimEnd('\'))) {
-        Invoke-RestMethod "http://127.0.0.1:38217/quit" -Method Post -Body "{}" -ContentType "application/json" -TimeoutSec 3 | Out-Null
+        Invoke-RestMethod "http://127.0.0.1:$port/quit" -Method Post -Body "{}" -ContentType "application/json" -TimeoutSec 3 | Out-Null
     }
 } catch { }
 Start-Sleep -Seconds 2

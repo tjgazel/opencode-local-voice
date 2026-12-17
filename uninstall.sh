@@ -7,7 +7,7 @@
 # because other programs may use it. --remove-whisper-cache deletes it too.
 set -euo pipefail
 
-INSTALL_DIR="$HOME/.opencode-voice"
+INSTALL_DIR=""
 CONFIG_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
 YES=0
 WHISPER=0
@@ -21,6 +21,7 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
+[ -n "$INSTALL_DIR" ] || INSTALL_DIR="$(dirname "$CONFIG_PATH")/local-voice"
 say() { printf '\033[36m==> %s\033[0m\n' "$*"; }
 
 [ -d "$INSTALL_DIR" ] || { echo "Nothing installed in $INSTALL_DIR."; exit 0; }
@@ -32,11 +33,16 @@ fi
 say "Stopping the voice service"
 if command -v curl >/dev/null 2>&1; then
   # only stop the service if it belongs to THIS install
-  health="$(curl -fsS --max-time 3 http://127.0.0.1:38217/health 2>/dev/null || true)"
+  PORT=38217
+  if [ -f "$INSTALL_DIR/voice_config.json" ]; then
+    p="$(grep -o '"port": *[0-9]*' "$INSTALL_DIR/voice_config.json" | grep -o '[0-9]*$' || true)"
+    [ -n "$p" ] && PORT="$p"
+  fi
+  health="$(curl -fsS --max-time 3 "http://127.0.0.1:$PORT/health" 2>/dev/null || true)"
   real="$(cd "$INSTALL_DIR" && pwd -P)"
   case "$health" in
     *"\"dir\": \"$real\""*|*"\"dir\":\"$real\""*)
-      curl -fsS --max-time 3 -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:38217/quit >/dev/null 2>&1 || true ;;
+      curl -fsS --max-time 3 -X POST -H 'Content-Type: application/json' -d '{}' "http://127.0.0.1:$PORT/quit" >/dev/null 2>&1 || true ;;
   esac
 fi
 sleep 2

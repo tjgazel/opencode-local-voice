@@ -55,7 +55,8 @@ cd opencode-local-voice
 ```
 
 The installer:
-1. creates `%USERPROFILE%\.opencode-voice` (Linux: `~/.opencode-voice`) with an isolated Python environment and installs the packages;
+1. creates a `local-voice` folder next to your `opencode.json`, i.e. `%USERPROFILE%\.config\opencode\local-voice` (Linux: `~/.config/opencode/local-voice`),
+   with an isolated Python environment, and installs the packages. Everything lives in that one folder (scripts, plugin, config, log, models and the Python environment);
 2. downloads the models: Kokoro (~337 MB, from the `kokoro-onnx` GitHub release) and Whisper `small` (~460 MB, from Hugging Face);
 3. registers the `voice` MCP server and the plugin in your global `opencode.json`
    (`%USERPROFILE%\.config\opencode\opencode.json`), **with a backup first**;
@@ -121,10 +122,11 @@ The choice is saved in `voice_config.json` (see below), which you can also edit 
 
 ## Configuration
 
-File `%USERPROFILE%\.opencode-voice\voice_config.json` (created on the first change):
+File `local-voice\voice_config.json` in the install folder, i.e. `%USERPROFILE%\.config\opencode\local-voice\voice_config.json` (created on the first change):
 
 ```json
 {
+  "port": 38217,
   "auto_speak": false,
   "language": "pt-br",
   "voice": "pf_dora",
@@ -161,14 +163,17 @@ Right Alt (global hotkey) ──────────────────
 ```
 
 The service listens on **127.0.0.1 only**. Nothing is sent out; the internet is used only during installation to download models.
-The log is at `%USERPROFILE%\.opencode-voice\voice.log`.
+The log is `voice.log` in the install folder.
 
 ## Troubleshooting
 
 - **Buttons missing**: check the approval under Settings → Extensions → Plugins and restart the Desktop. In a brand-new session they show up after the first message.
 - **Hotkey does not record**: read `voice.log` (every hotkey step is logged). Apps running as administrator can block a global hotkey.
 - **Wrong microphone**: set `input_device` in `voice_config.json`.
-- **Port in use**: the service uses 38217; if another program has it, change `PORT` in `voice_service.py` and `voice_mcp.py`, and `BASE_URL` in the plugin's `init.template.js`, then reinstall.
+- **Voice stuck or silent**: open **Settings → Preferences → Local Voice** and click **Restart**. If the service hangs and does not answer, Restart ends the process and starts it again.
+  The same from a terminal: `python voice_ctl.py restart` (also `start`, `stop`, `info`) inside the install folder, using the `.venv` Python.
+- **Port in use**: the service listens on 38217 by default. If another program has that port, type another one (1024 to 65535) under **Settings → Preferences → Local Voice → Port** and click **Apply**.
+  The service restarts on the new port; it is saved as `"port"` in `voice_config.json`, and the MCP server and the plugin follow it.
 
 ## Adding a button language
 
@@ -176,13 +181,25 @@ Button texts live in the `TEXTS` table at the top of `plugin/gui/init.template.j
 two-letter code, translate it, and add the OpenCode locale id/tag to `ALIASES` if it differs. Unknown languages fall back to English.
 Pull requests are welcome.
 
+## Updating
+
+Pull the latest version and run the installer again. It keeps your `voice_config.json` and the downloaded models, stops the running service so the new code takes over, and backs up `opencode.json` before registering again:
+
+```powershell
+cd opencode-local-voice
+git pull
+.\install.ps1          # Linux: ./install.sh
+```
+
+Then restart OpenCode Desktop. If Desktop asks you to approve the plugin again, approve it.
+
 ## Uninstall
 
 ```powershell
 .\uninstall.ps1
 ```
 
-Stops the service, removes the MCP server and plugin from `opencode.json` (with a backup) and deletes `%USERPROFILE%\.opencode-voice`.
+Stops the service, removes the MCP server and plugin from `opencode.json` (with a backup) and deletes the install folder.
 The Whisper model stays in the Hugging Face cache; add `-RemoveWhisperCache` to delete it too.
 
 ## Credits and licenses
