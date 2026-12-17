@@ -184,7 +184,9 @@ Pull requests are welcome.
 
 ## Updating
 
-Pull the latest version and run the installer again. It keeps your `voice_config.json` and the downloaded models, stops the running service so the new code takes over, and backs up `opencode.json` before registering again:
+**From OpenCode:** in **Settings → Preferences → Local Voice**, the **Plugin version** row shows the installed version. Press **Check for updates**; if a newer release exists, a **Update to X** button appears, and nothing is installed until you press it. It downloads that release from this repository on GitHub (only tags named `vX.Y.Z`), runs its installer over your install folder (settings and models are kept) and writes what it did to `update.log`. Then quit and reopen OpenCode. Nothing is checked in the background: GitHub is only contacted when you press the button.
+
+**By hand:** pull the latest version and run the installer again. It keeps your `voice_config.json` and the downloaded models, stops the running service so the new code takes over, and backs up `opencode.json` before registering again:
 
 ```powershell
 cd opencode-local-voice

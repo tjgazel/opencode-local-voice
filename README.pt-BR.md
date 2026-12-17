@@ -173,7 +173,9 @@ O log é o `voice.log` na pasta de instalação.
 
 ## Atualizar
 
-Baixe a versão mais nova e rode o instalador de novo. Ele mantém o seu `voice_config.json` e os modelos já baixados, para o serviço em execução para o código novo valer, e faz backup do `opencode.json` antes de registrar outra vez:
+**Pelo OpenCode:** em **Configurações → Preferências → Voz local**, a linha **Versão do plugin** mostra a versão instalada. Clique em **Verificar atualizações**; se houver uma versão mais nova, aparece o botão **Atualizar para X**, e nada é instalado até você clicar nele. Ele baixa essa versão (release) deste repositório no GitHub (só tags no formato `vX.Y.Z`), roda o instalador dela sobre a sua pasta de instalação (configurações e modelos são mantidos) e registra o que fez em `update.log`. Depois, feche e abra o OpenCode. Nada é verificado em segundo plano: o GitHub só é consultado quando você clica no botão.
+
+**À mão:** baixe a versão mais nova e rode o instalador de novo. Ele mantém o seu `voice_config.json` e os modelos já baixados, para o serviço em execução para o código novo valer, e faz backup do `opencode.json` antes de registrar outra vez:
 
 ```powershell
 cd opencode-local-voice
