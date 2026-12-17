@@ -22,6 +22,16 @@ Reconhecimento: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (mod
 Em parte. O **servidor MCP** (`speak` / `listen`, para o agente conversar por voz) e o **atalho de segurar para falar** (cola onde estiver o foco, inclusive no terminal)
 funcionam com o CLI. Os **botões** e a **leitura automática das respostas** fazem parte do plugin do Desktop, então exigem o OpenCode Desktop.
 
+## Como fica
+
+Os botões **Falar** e **Voz** ficam acima da caixa de mensagem (na imagem, com o OpenCode em inglês: **Talk** e **Voice**):
+
+![Os botões Talk e Voice acima da caixa de mensagem](docs/images/composer-buttons.png)
+
+Escolha a voz em **Configurações → Preferências**, na seção **Voz local** no fim da página (na imagem, em inglês):
+
+![A seção Local Voice em Preferências, com o seletor de voz](docs/images/settings-voice.png)
+
 ## Requisitos
 
 - Windows 10/11, ou Linux (X11 para o atalho global; no Wayland os botões e o MCP funcionam, o atalho não)

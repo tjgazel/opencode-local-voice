@@ -23,6 +23,16 @@ Recognition: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (`small
 Partly. The **MCP server** (`speak` / `listen`, so the agent can talk to you) and the **hold-to-talk hotkey** (pastes into whatever has focus, terminal included)
 work with the CLI. The **buttons** and the **automatic reading of replies** are part of the Desktop plugin, so they need OpenCode Desktop.
 
+## What it looks like
+
+The **Talk** and **Voice** buttons sit above the message box:
+
+![The Talk and Voice buttons above the message box](docs/images/composer-buttons.png)
+
+Pick the voice under **Settings → Preferences**, in the **Local Voice** section at the bottom of the page:
+
+![The Local Voice section in Preferences, with the voice select](docs/images/settings-voice.png)
+
 ## Requirements
 
 - Windows 10/11, or Linux (X11 for the global hotkey; on Wayland the buttons and MCP tools work, the hotkey does not)
