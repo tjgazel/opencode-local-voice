@@ -324,16 +324,22 @@ module.exports = plugin.defineWindow((ctx) => {
       title: tr("settings.title"),
       page: "general",
       entries: [{ id: "voice", title: tr("settings.voice"), description: tr("settings.voice.desc"), keywords: tr("settings.voice.keywords") }],
-      render: () => ui.settingsRow(
-        { id: "voice", title: tr("settings.voice"), description: tr("settings.voice.desc") },
-        ui.select({
-          value: st.voice,
-          placeholder: tr("settings.voice.placeholder"),
-          disabled: !voices,
-          options: (voices || []).map((v) => ({ value: v.id, label: voiceLabel(v) })),
-          onChange: (ev) => { chooseVoice(ev.value) },
-        })
-      ),
+      // same look as the app's own sections: a heading, then a card of rows
+      render: () => ui.col({ gap: 12, pt: 24 }, [
+        ui.text(tr("settings.title"), { weight: "semibold" }),
+        ui.settingsList({}, [
+          ui.settingsRow(
+            { id: "voice", title: tr("settings.voice"), description: tr("settings.voice.desc") },
+            ui.select({
+              value: st.voice,
+              placeholder: tr("settings.voice.placeholder"),
+              disabled: !voices,
+              options: (voices || []).map((v) => ({ value: v.id, label: voiceLabel(v) })),
+              onChange: (ev) => { chooseVoice(ev.value) },
+            })
+          ),
+        ]),
+      ]),
     })
     contributions.push(settingsContribution)
   } catch (e) {
