@@ -212,27 +212,56 @@ module.exports = plugin.defineWindow((ctx) => {
     if (settingsContribution) settingsContribution.Refresh()
   }
 
-  // ---- last finished assistant reply of this window's session
-  const lastAssistantTurn = () => {
+  // ---- last assistant reply of this window's session
+  const currentSessionId = () => {
     try {
-      const session = Sessions.Routed()
-      if (!session) return null
-      const turns = Timeline.Turns(session.id) || []
+      const s = Sessions.Routed()
+      return s ? s.id : null
+    } catch (e) {
+      return null
+    }
+  }
+
+  const lastAssistantTurn = (completedOnly) => {
+    try {
+      const sid = currentSessionId()
+      if (!sid) return null
+      const turns = Timeline.Turns(sid) || []
       for (let i = turns.length - 1; i >= 0; i--) {
-        if (turns[i].role === "assistant") return turns[i]
+        if (turns[i].role === "assistant" && (!completedOnly || turns[i].completed)) return turns[i]
       }
     } catch (e) {}
     return null
   }
 
+  // Everything already in the session counts as "heard"; only replies that finish later are read.
   const markCurrentAsSpoken = () => {
-    const t = lastAssistantTurn()
+    const t = lastAssistantTurn(true)
     lastSpokenId = t ? (t.messageId || t.id) : null
   }
 
+  // Switching sessions must not read that session's old replies, nor keep talking about the previous one.
+  let watchedSession
+  let settling = false
+  const handleSessionSwitch = () => {
+    const sid = currentSessionId()
+    if (sid === watchedSession) return false
+    watchedSession = sid
+    markCurrentAsSpoken()
+    if (st.speaking) api("POST", "/stop", {}, 5)
+    // the new session's turns may load a moment later: during this short window just re-mark them as heard
+    settling = true
+    task.delay(1.5, () => { settling = false; markCurrentAsSpoken() })
+    return true
+  }
+
   const speakNewResponse = async () => {
+    if (handleSessionSwitch() || settling) {
+      if (settling) markCurrentAsSpoken()
+      return
+    }
     if (!st.autoSpeak) return
-    const t = lastAssistantTurn()
+    const t = lastAssistantTurn(true)
     if (!t || !t.completed || !t.text) return
     const id = t.messageId || t.id
     if (id === lastSpokenId) return
@@ -358,10 +387,11 @@ module.exports = plugin.defineWindow((ctx) => {
 
   try {
     Timeline.Changed.Connect(() => { speakNewResponse() })
-    Sessions.Changed.Connect(() => { touch() })
+    Sessions.Changed.Connect(() => { handleSessionSwitch(); touch() })
     if (I18n) I18n.Changed.Connect(() => { touch() })
   } catch (e) {}
 
+  watchedSession = currentSessionId()
   markCurrentAsSpoken()
   task.spawn(loop)
 
