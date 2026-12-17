@@ -15,13 +15,19 @@ Reconhecimento: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (mod
 
 > **Projeto experimental e independente.** Não tem relação com o OpenCode nem com a Anomaly.
 > O plugin usa a API de plugins de GUI do OpenCode Desktop, que é experimental e pode mudar.
-> Testado apenas no Windows 11, com OpenCode Desktop 2.6.1 e teclado ABNT2.
+> Testado no Windows 11, com OpenCode Desktop 2.6.1 e teclado ABNT2. **O instalador do Linux ainda não foi testado**; relatos e correções são bem-vindos.
+
+## Funciona no CLI do OpenCode?
+
+Em parte. O **servidor MCP** (`speak` / `listen`, para o agente conversar por voz) e o **atalho de segurar para falar** (cola onde estiver o foco, inclusive no terminal)
+funcionam com o CLI. Os **botões** e a **leitura automática das respostas** fazem parte do plugin do Desktop, então exigem o OpenCode Desktop.
 
 ## Requisitos
 
-- Windows 10 ou 11
-- OpenCode Desktop **2.6.1 ou mais novo**
-- Python **3.10 a 3.14** (com "Add to PATH")
+- Windows 10/11, ou Linux (X11 para o atalho global; no Wayland os botões e o MCP funcionam, o atalho não)
+- OpenCode Desktop **2.6.1 ou mais novo** (para os botões)
+- Python **3.10 a 3.14** (no Windows, com "Add to PATH"; no Debian/Ubuntu também `python3-venv`)
+- Só no Linux: PortAudio (`libportaudio2`), mais `xdotool` e `xclip` para colar no X11 (`wl-clipboard` e `wtype` no Wayland)
 - Um microfone e alto-falantes
 - Cerca de **1,5 GB** de disco e internet na instalação (modelos)
 
@@ -30,11 +36,15 @@ Reconhecimento: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (mod
 ```powershell
 git clone https://github.com/<seu-usuario>/opencode-local-voice.git
 cd opencode-local-voice
-.\install.ps1
+.\install.ps1          # Windows (PowerShell)
+```
+
+```bash
+./install.sh           # Linux (opções: --install-dir, --config, --no-register, --skip-models)
 ```
 
 O instalador:
-1. cria `%USERPROFILE%\.opencode-voice` com um ambiente Python isolado e instala os pacotes;
+1. cria `%USERPROFILE%\.opencode-voice` (Linux: `~/.opencode-voice`) com um ambiente Python isolado e instala os pacotes;
 2. baixa os modelos: Kokoro (~337 MB, do repositório `kokoro-onnx` no GitHub) e Whisper `small` (~460 MB, do Hugging Face);
 3. registra o MCP `voice` e o plugin no `opencode.json` global (`%USERPROFILE%\.config\opencode\opencode.json`), com **backup** antes;
 4. não altera mais nada no sistema.
