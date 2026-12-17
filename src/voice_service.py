@@ -1,0 +1,466 @@
+"""Local voice service for OpenCode (text-to-speech + speech-to-text, CPU only).
+
+- TTS: Kokoro (ONNX)          - STT: faster-whisper (int8)
+- HTTP API on 127.0.0.1:38217 only (used by the plugin buttons, the MCP server and the hotkey).
+Nothing uses the GPU and nothing leaves the computer.
+"""
+import json
+import logging
+import os
+import queue
+import re
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import numpy as np
+import sounddevice as sd
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+PORT = 38217
+CONFIG_PATH = os.path.join(BASE, "voice_config.json")
+LOG_PATH = os.path.join(BASE, "voice.log")
+
+DEFAULTS = {
+    "auto_speak": False,       # spoken replies (the on/off button)
+    "language": "pt-br",       # Kokoro language: pt-br, en-us, en-gb, es, fr-fr, it, ja, cmn, hi
+    "voice": "pf_dora",        # pt-br: pf_dora, pm_alex, pm_santa | en-us: af_heart, af_bella, am_adam ...
+    "stt_language": "pt",      # Whisper language code (pt, en, es, ...) or null to auto-detect
+    "speed": 1.0,
+    "input_device": None,      # part of the device name or its index; None = Windows default
+    "output_device": None,
+    "whisper_model": "small",
+    "max_chars": 1200,         # limit of spoken text per reply
+    # Global hold-to-talk hotkey: hold the key ~0.4 s, speak, release; the transcript is pasted in the focused app.
+    # key: lalt, ralt, lctrl, rctrl, lshift, rshift, f9..f12, capslock
+    "hotkey": {"enabled": True, "key": "ralt", "hold_ms": 400},
+}
+
+# Phrases that are spoken, per language (the first two letters of "language"). Falls back to English.
+PHRASES = {
+    "en": {"code": " (code block omitted). ", "link": " link ", "path": " path ", "rest": " The rest is on screen."},
+    "pt": {"code": " (trecho de código omitido). ", "link": " link ", "path": " caminho ", "rest": " O restante está na tela."},
+    "es": {"code": " (bloque de código omitido). ", "link": " enlace ", "path": " ruta ", "rest": " El resto está en pantalla."},
+}
+
+logging.basicConfig(
+    filename=LOG_PATH, level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8",
+)
+log = logging.getLogger("voice")
+
+_cfg_lock = threading.Lock()
+
+
+def load_cfg():
+    cfg = dict(DEFAULTS)
+    try:
+        with open(CONFIG_PATH, encoding="utf-8") as f:
+            cfg.update(json.load(f))
+    except FileNotFoundError:
+        pass
+    except Exception as e:  # unreadable config: keep the defaults
+        log.warning("unreadable config: %s", e)
+    return cfg
+
+
+def save_cfg(cfg):
+    with _cfg_lock:
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+
+
+CFG = load_cfg()
+
+
+def phrases():
+    return PHRASES.get(str(CFG["language"])[:2].lower(), PHRASES["en"])
+
+
+def resolve_device(spec, kind):
+    """kind: 'input' or 'output'. Accepts an index, part of a name, or None."""
+    if spec is None or spec == "":
+        return None
+    if isinstance(spec, int):
+        return spec
+    key = "max_input_channels" if kind == "input" else "max_output_channels"
+    for i, d in enumerate(sd.query_devices()):
+        if d[key] > 0 and str(spec).lower() in d["name"].lower():
+            return i
+    log.warning("device %r not found; using the default", spec)
+    return None
+
+
+# ---------------------------------------------------------------- text -> speech
+_kokoro = None
+_kokoro_lock = threading.Lock()
+
+
+def get_kokoro():
+    global _kokoro
+    with _kokoro_lock:
+        if _kokoro is None:
+            from kokoro_onnx import Kokoro
+            t = time.time()
+            _kokoro = Kokoro(os.path.join(BASE, "kokoro-v1.0.onnx"), os.path.join(BASE, "voices-v1.0.bin"))
+            log.info("Kokoro loaded in %.1fs", time.time() - t)
+        return _kokoro
+
+
+CODE_FENCE = re.compile(r"```.*?```", re.S)
+URL = re.compile(r"https?://\S+")
+INLINE_CODE = re.compile(r"`([^`]*)`")
+MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️]")
+PATHLIKE = re.compile(r"\b[A-Za-z]:\\[^\s]+|(?:[\w.-]+/){2,}[\w.-]+")
+
+
+def clean_for_speech(text, max_chars):
+    p = phrases()
+    t = CODE_FENCE.sub(p["code"], text)
+    t = MD_LINK.sub(r"\1", t)
+    t = URL.sub(p["link"], t)
+    t = PATHLIKE.sub(p["path"], t)
+    t = INLINE_CODE.sub(r"\1", t)
+    t = re.sub(r"^\s*[#>*\-+]+\s*", "", t, flags=re.M)      # markdown markers
+    t = re.sub(r"^\s*\d+[.)]\s+", "", t, flags=re.M)
+    t = re.sub(r"[*_~|]+", "", t)
+    t = EMOJI.sub("", t)
+    t = re.sub(r"\s*\n\s*", ". ", t)
+    t = re.sub(r"\.\s*\.", ".", t)
+    t = re.sub(r"\s{2,}", " ", t).strip()
+    if len(t) > max_chars:
+        cut = t[:max_chars]
+        end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+        t = (cut[: end + 1] if end > 200 else cut) + p["rest"]
+    return t
+
+
+def split_sentences(t):
+    parts = re.split(r"(?<=[.!?])\s+", t)
+    out, buf = [], ""
+    for p in parts:
+        buf = (buf + " " + p).strip()
+        if len(buf) >= 60:
+            out.append(buf)
+            buf = ""
+    if buf:
+        out.append(buf)
+    return out
+
+
+class Speaker:
+    def __init__(self):
+        self.gen = 0
+        self.q = queue.Queue()
+        self.speaking = False
+        threading.Thread(target=self._player, daemon=True).start()
+
+    def speak(self, text):
+        text = clean_for_speech(text, CFG["max_chars"])
+        if not text:
+            return 0
+        self.stop()
+        gen = self.gen
+        threading.Thread(target=self._synth, args=(gen, text), daemon=True).start()
+        return len(text)
+
+    def stop(self):
+        self.gen += 1
+        try:
+            sd.stop()
+        except Exception:
+            pass
+        while not self.q.empty():
+            try:
+                self.q.get_nowait()
+            except queue.Empty:
+                break
+        self.speaking = False
+
+    def _synth(self, gen, text):
+        try:
+            k = get_kokoro()
+            self.speaking = True
+            for s in split_sentences(text):
+                if gen != self.gen:
+                    return
+                samples, sr = k.create(s, voice=CFG["voice"], speed=float(CFG["speed"]), lang=CFG["language"])
+                if gen != self.gen:
+                    return
+                self.q.put((gen, samples, sr))
+            self.q.put((gen, None, None))  # end marker
+        except Exception as e:
+            log.exception("synthesis failed: %s", e)
+            self.speaking = False
+
+    def _player(self):
+        while True:
+            gen, samples, sr = self.q.get()
+            if gen != self.gen:
+                continue
+            if samples is None:
+                self.speaking = False
+                continue
+            try:
+                sd.play(samples, sr, device=resolve_device(CFG["output_device"], "output"))
+                dur = len(samples) / sr
+                t0 = time.time()
+                while time.time() - t0 < dur + 0.3 and gen == self.gen:
+                    time.sleep(0.03)
+                if gen == self.gen:
+                    sd.wait()
+            except Exception as e:
+                log.exception("playback failed: %s", e)
+                self.speaking = False
+
+
+SPEAKER = Speaker()
+
+# ---------------------------------------------------------------- speech -> text
+_whisper = None
+_whisper_lock = threading.Lock()
+
+
+def get_whisper():
+    global _whisper
+    with _whisper_lock:
+        if _whisper is None:
+            from faster_whisper import WhisperModel
+            t = time.time()
+            try:  # use the local cache; only download if the model is missing
+                _whisper = WhisperModel(CFG["whisper_model"], device="cpu", compute_type="int8",
+                                        local_files_only=True)
+            except Exception:
+                log.info("Whisper model '%s' not cached; downloading...", CFG["whisper_model"])
+                _whisper = WhisperModel(CFG["whisper_model"], device="cpu", compute_type="int8")
+            log.info("Whisper '%s' loaded in %.1fs", CFG["whisper_model"], time.time() - t)
+        return _whisper
+
+
+SR = 16000
+
+
+class Recorder:
+    """Manual recording (button/hotkey: start/stop) or until silence (the MCP 'listen' tool)."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.stream = None
+        self.chunks = []
+        self.active = False
+
+    def _cb(self, indata, frames, t, status):
+        self.chunks.append(indata[:, 0].copy())
+
+    def start(self):
+        with self.lock:
+            if self.active:
+                return False
+            SPEAKER.stop()  # do not record our own voice
+            self.chunks = []
+            self.stream = sd.InputStream(samplerate=SR, channels=1, dtype="float32",
+                                         device=resolve_device(CFG["input_device"], "input"),
+                                         callback=self._cb)
+            self.stream.start()
+            self.active = True
+            return True
+
+    def stop_audio(self):
+        with self.lock:
+            if not self.active:
+                return np.zeros(0, dtype="float32")
+            self.stream.stop()
+            self.stream.close()
+            self.active = False
+            audio = np.concatenate(self.chunks) if self.chunks else np.zeros(0, dtype="float32")
+            self.chunks = []
+            return audio
+
+    def level(self):
+        if not self.chunks:
+            return 0.0
+        return float(np.sqrt(np.mean(self.chunks[-1] ** 2)))
+
+    def until_silence(self, max_s=60, silence_s=1.3, first_s=10):
+        if not self.start():
+            return np.zeros(0, dtype="float32")
+        t0 = time.time()
+        levels = []
+        for _ in range(6):                      # measure background noise for ~0.5 s
+            time.sleep(0.08)
+            levels.append(self.level())
+        noise = max(0.003, float(np.median(levels)))
+        thr = max(0.012, noise * 3.5)
+        heard, last_voice = False, time.time()
+        while time.time() - t0 < max_s:
+            time.sleep(0.08)
+            if self.level() > thr:
+                heard, last_voice = True, time.time()
+            if heard and time.time() - last_voice > silence_s:
+                break
+            if not heard and time.time() - t0 > first_s:
+                break
+        audio = self.stop_audio()
+        return audio if heard else np.zeros(0, dtype="float32")
+
+
+REC = Recorder()
+
+
+def transcribe(audio):
+    if audio is None or len(audio) < SR * 0.4:
+        return ""
+    if float(np.sqrt(np.mean(audio ** 2))) < 0.004:
+        return ""
+    t = time.time()
+    segs, _ = get_whisper().transcribe(audio, language=CFG.get("stt_language") or None, beam_size=1,
+                                       vad_filter=True, condition_on_previous_text=False)
+    text = " ".join(s.text.strip() for s in segs).strip()
+    log.info("transcribed %.1fs of audio in %.1fs: %r", len(audio) / SR, time.time() - t, text[:80])
+    return text
+
+
+# ---------------------------------------------------------------- HTTP
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def _send(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if not n:
+            return {}
+        try:
+            return json.loads(self.rfile.read(n).decode("utf-8"))
+        except Exception:
+            return {}
+
+    def _state(self):
+        return {"ok": True, "auto_speak": CFG["auto_speak"], "voice": CFG["voice"], "speed": CFG["speed"],
+                "speaking": SPEAKER.speaking, "recording": REC.active,
+                "hotkey": CFG.get("hotkey", {}), "dir": BASE}
+
+    def do_GET(self):
+        if self.path in ("/health", "/state"):
+            return self._send(200, self._state())
+        self._send(404, {"ok": False, "error": "not found"})
+
+    def do_POST(self):
+        try:
+            b = self._body()
+            p = self.path
+            if p == "/state":
+                for k in ("auto_speak", "language", "voice", "stt_language", "speed", "input_device", "output_device"):
+                    if k in b:
+                        CFG[k] = b[k]
+                if isinstance(b.get("hotkey"), dict):
+                    CFG["hotkey"] = {**CFG.get("hotkey", {}), **b["hotkey"]}
+                save_cfg(CFG)
+                return self._send(200, self._state())
+            if p == "/speak":
+                n = SPEAKER.speak(str(b.get("text", "")))
+                return self._send(200, {"ok": True, "chars": n})
+            if p == "/stop":
+                SPEAKER.stop()
+                return self._send(200, {"ok": True})
+            if p == "/listen/start":
+                return self._send(200, {"ok": REC.start()})
+            if p == "/listen/stop":
+                text = transcribe(REC.stop_audio())
+                return self._send(200, {"ok": True, "text": text})
+            if p == "/listen":  # until silence (used by the MCP 'listen' tool)
+                audio = REC.until_silence(max_s=float(b.get("max_s", 60)))
+                return self._send(200, {"ok": True, "text": transcribe(audio)})
+            if p == "/quit":
+                self._send(200, {"ok": True})
+                threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0)), daemon=True).start()
+                return
+            self._send(404, {"ok": False, "error": "not found"})
+        except Exception as e:
+            log.exception("error in %s", self.path)
+            self._send(500, {"ok": False, "error": str(e)})
+
+
+def beep(freq, ms=90):
+    try:
+        t = np.linspace(0, ms / 1000, int(44100 * ms / 1000), endpoint=False)
+        tone = (0.18 * np.sin(2 * np.pi * freq * t) * np.hanning(len(t))).astype("float32")
+        sd.play(tone, 44100, device=resolve_device(CFG["output_device"], "output"))
+    except Exception:
+        pass
+
+
+def start_hotkey():
+    try:
+        import voice_hotkey
+
+        def on_begin():
+            try:
+                ok = REC.start()
+                log.info("hotkey: recording started (%s)", ok)
+                if ok:
+                    beep(880)
+            except Exception:
+                log.exception("hotkey: could not start recording")
+
+        def on_end():
+            try:
+                beep(600)
+                audio = REC.stop_audio()
+                log.info("hotkey: recording ended (%.1fs of audio)", len(audio) / SR)
+                text = transcribe(audio)
+                if text:
+                    ok = voice_hotkey.paste_text(text)
+                    log.info("hotkey: text pasted=%s", ok)
+                else:
+                    log.info("hotkey: nothing was heard")
+            except Exception:
+                log.exception("hotkey: transcription/paste failed")
+
+        def on_cancel():
+            REC.stop_audio()
+            log.info("hotkey: cancelled (another key was pressed)")
+
+        hk = voice_hotkey.HoldToTalk(lambda: CFG.get("hotkey", {}), on_begin, on_end, on_cancel)
+        hk.start()
+    except Exception:
+        log.exception("global hotkey unavailable")
+
+
+def warmup():
+    try:
+        get_kokoro()
+        get_whisper()
+    except Exception:
+        log.exception("model preload failed")
+
+
+class SingleInstanceServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR lets several processes bind the same port; refuse that so only one service runs.
+    allow_reuse_address = False
+    daemon_threads = True
+
+
+def main():
+    srv = SingleInstanceServer(("127.0.0.1", PORT), Handler)
+    log.info("voice service up on 127.0.0.1:%d (pid %d)", PORT, os.getpid())
+    threading.Thread(target=warmup, daemon=True).start()
+    start_hotkey()
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except OSError as e:
+        log.error("could not open port %d: %s", PORT, e)
+        sys.exit(1)

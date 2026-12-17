@@ -1,0 +1,49 @@
+﻿<#
+  Uninstalls opencode-local-voice: stops the service, removes the MCP server and the plugin from opencode.json
+  and deletes the install folder (including the Kokoro models).
+
+  Usage:  .\uninstall.ps1            (asks for confirmation)
+          .\uninstall.ps1 -Yes       (no questions)
+  The Whisper model stays in the Hugging Face cache (%USERPROFILE%\.cache\huggingface\hub\models--Systran--faster-whisper-small)
+  because other programs may use it. Add -RemoveWhisperCache to delete it too.
+#>
+param(
+    [string]$InstallDir = (Join-Path $env:USERPROFILE ".opencode-voice"),
+    [string]$ConfigPath = (Join-Path $env:USERPROFILE ".config\opencode\opencode.json"),
+    [switch]$Yes,
+    [switch]$RemoveWhisperCache
+)
+$ErrorActionPreference = "Stop"
+function Say($m) { Write-Host "==> $m" -ForegroundColor Cyan }
+
+if (-not (Test-Path $InstallDir)) { Write-Host "Nothing installed in $InstallDir."; exit 0 }
+if (-not $Yes) {
+    $r = Read-Host "Delete $InstallDir and remove the OpenCode registration? (y/N)"
+    if ($r -notmatch '^[yYsS]') { Write-Host "Cancelled."; exit 0 }
+}
+
+Say "Stopping the voice service"
+try {
+    # only stop the service if it belongs to THIS install (do not kill another copy on the same port)
+    $h = Invoke-RestMethod "http://127.0.0.1:38217/health" -TimeoutSec 3
+    if ($h.dir -and ((Resolve-Path $h.dir).Path.TrimEnd('\') -ieq (Resolve-Path $InstallDir).Path.TrimEnd('\'))) {
+        Invoke-RestMethod "http://127.0.0.1:38217/quit" -Method Post -Body "{}" -ContentType "application/json" -TimeoutSec 3 | Out-Null
+    }
+} catch { }
+Start-Sleep -Seconds 2
+
+$vpy = Join-Path $InstallDir ".venv\Scripts\python.exe"
+$cfgTool = Join-Path $InstallDir "opencode_config.py"
+if ((Test-Path $vpy) -and (Test-Path $cfgTool)) {
+    Say "Removing the MCP server and the plugin from $ConfigPath"
+    & $vpy $cfgTool remove $ConfigPath $InstallDir
+}
+
+Say "Deleting $InstallDir"
+Remove-Item $InstallDir -Recurse -Force
+
+if ($RemoveWhisperCache) {
+    $c = Join-Path $env:USERPROFILE ".cache\huggingface\hub\models--Systran--faster-whisper-small"
+    if (Test-Path $c) { Say "Deleting the Whisper cache"; Remove-Item $c -Recurse -Force }
+}
+Write-Host "Uninstalled. Reopen OpenCode Desktop so the plugin disappears." -ForegroundColor Green

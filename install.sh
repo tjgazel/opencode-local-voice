@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Installer for opencode-local-voice (Linux).
+#
+# Usage:  ./install.sh [--install-dir DIR] [--config FILE] [--no-register] [--skip-models]
+#   --install-dir DIR   where to install (default: ~/.opencode-voice)
+#   --config FILE       opencode.json to change (default: ${XDG_CONFIG_HOME:-~/.config}/opencode/opencode.json)
+#   --no-register       do not touch opencode.json (register the MCP server and plugin by hand)
+#   --skip-models       do not download the models now (Whisper downloads itself on first use)
+set -euo pipefail
+
+INSTALL_DIR="$HOME/.opencode-voice"
+CONFIG_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
+REGISTER=1
+MODELS=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --install-dir) INSTALL_DIR="$2"; shift 2 ;;
+    --config) CONFIG_PATH="$2"; shift 2 ;;
+    --no-register) REGISTER=0; shift ;;
+    --skip-models) MODELS=0; shift ;;
+    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+say()  { printf '\033[36m==> %s\033[0m\n' "$*"; }
+warn() { printf '\033[33m!!  %s\033[0m\n' "$*"; }
+die()  { printf '\033[31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
+
+# ---- 1. Python 3.10+
+say "Looking for Python (3.10 or newer)"
+PY=""
+for c in python3 python; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+    PY="$c"; break
+  fi
+done
+[ -n "$PY" ] || die "Python 3.10+ not found. Install it (e.g. 'sudo apt install python3 python3-venv') and run this again."
+say "Python: $($PY --version)"
+"$PY" -c 'import venv, ensurepip' 2>/dev/null || die "The Python 'venv' module is missing. On Debian/Ubuntu: sudo apt install python3-venv"
+
+# ---- 2. System libraries (only checked, never installed for you)
+if ! ldconfig -p 2>/dev/null | grep -q libportaudio; then
+  warn "PortAudio was not found (needed for the microphone and speakers)."
+  warn "  Debian/Ubuntu: sudo apt install libportaudio2     Fedora: sudo dnf install portaudio     Arch: sudo pacman -S portaudio"
+fi
+SESSION="${XDG_SESSION_TYPE:-unknown}"
+if [ "$SESSION" = "wayland" ]; then
+  warn "Wayland session: the global hold-to-talk hotkey is not available (buttons and MCP tools still work)."
+  command -v wl-copy >/dev/null 2>&1 && command -v wtype >/dev/null 2>&1 || warn "  For pasting on Wayland: sudo apt install wl-clipboard wtype"
+else
+  for t in xdotool xclip; do
+    command -v "$t" >/dev/null 2>&1 || warn "'$t' not found (needed to paste with the hotkey): sudo apt install xdotool xclip"
+  done
+fi
+
+# ---- 3. Copy files
+say "Installing into $INSTALL_DIR"
+mkdir -p "$INSTALL_DIR/plugin/gui/icons"
+cp "$REPO"/src/*.py "$INSTALL_DIR/"
+cp "$REPO/tools/opencode_config.py" "$REPO/tools/render_plugin.py" "$INSTALL_DIR/"
+cp "$REPO/plugin/package.json" "$INSTALL_DIR/plugin/"
+cp "$REPO/plugin/gui/plugin.toml" "$REPO/plugin/gui/init.template.js" "$INSTALL_DIR/plugin/gui/"
+cp "$REPO"/plugin/gui/icons/* "$INSTALL_DIR/plugin/gui/icons/"
+
+# ---- 4. Python environment and packages
+if [ ! -x "$INSTALL_DIR/.venv/bin/python" ]; then
+  say "Creating the Python environment"
+  "$PY" -m venv "$INSTALL_DIR/.venv"
+fi
+VPY="$INSTALL_DIR/.venv/bin/python"
+say "Installing packages (kokoro-onnx, faster-whisper, sounddevice, mcp, pynput)..."
+"$VPY" -m pip install --quiet --upgrade pip
+"$VPY" -m pip install --quiet -r "$REPO/requirements.txt"
+
+# ---- 5. Render the plugin for this machine
+"$VPY" "$INSTALL_DIR/render_plugin.py" "$INSTALL_DIR/plugin/gui/init.template.js" "$INSTALL_DIR/plugin/gui/init.js" "$INSTALL_DIR"
+
+# ---- 6. Models
+if [ "$MODELS" = 1 ]; then
+  BASE_URL="https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
+  for f in kokoro-v1.0.onnx voices-v1.0.bin; do
+    if [ ! -f "$INSTALL_DIR/$f" ]; then
+      say "Downloading $f (Kokoro voice model)"
+      if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o "$INSTALL_DIR/$f" "$BASE_URL/$f"
+      elif command -v wget >/dev/null 2>&1; then wget -q --show-progress -O "$INSTALL_DIR/$f" "$BASE_URL/$f"
+      else die "Neither curl nor wget found."; fi
+    fi
+  done
+  say "Downloading the Whisper 'small' speech-recognition model (about 460 MB, first time only)"
+  "$VPY" -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8'); print('ok')" \
+    || warn "Could not download Whisper now; it will try again on first use."
+else
+  warn "Models not downloaded (--skip-models). Put kokoro-v1.0.onnx and voices-v1.0.bin in $INSTALL_DIR before using it."
+fi
+
+# ---- 7. Register in OpenCode
+if [ "$REGISTER" = 1 ]; then
+  say "Registering the MCP server and the plugin in $CONFIG_PATH"
+  set +e
+  "$VPY" "$INSTALL_DIR/opencode_config.py" add "$CONFIG_PATH" "$INSTALL_DIR"
+  rc=$?
+  set -e
+  if [ $rc -eq 3 ]; then warn "Manual registration needed (see the snippet above)."
+  elif [ $rc -ne 0 ]; then die "Could not register in OpenCode."; fi
+fi
+
+echo
+printf '\033[32mDone.\033[0m\n'
+echo "Next steps:"
+echo "  1. Quit and reopen OpenCode (Desktop 2.6.1 or newer)."
+echo "  2. In OpenCode Desktop: Settings > Extensions > Plugins, approve 'Local Voice' (it asks for 'process' and 'network')."
+echo "  3. Use the Talk / Voice buttons above the message box, or hold Right Alt to talk (X11 only)."
+echo "To uninstall: ./uninstall.sh"

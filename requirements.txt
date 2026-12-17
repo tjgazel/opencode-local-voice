@@ -1,0 +1,7 @@
+kokoro-onnx
+soundfile
+sounddevice
+numpy
+faster-whisper
+mcp<2
+pynput; sys_platform == "linux"

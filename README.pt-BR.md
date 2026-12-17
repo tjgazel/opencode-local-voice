@@ -1,0 +1,117 @@
+# opencode-local-voice
+
+[English](README.md) · **Português (Brasil)**
+
+Conversa por voz com o **OpenCode Desktop**, **100% local e na CPU**: não usa a placa de vídeo e nada do áudio sai do seu computador.
+Feito e testado em **português do Brasil**, mas o idioma e a voz são configuráveis.
+
+- **Falar**: botão acima da caixa de mensagem, ou **segure o Alt direito**, fale e solte: o texto é colado onde está o cursor.
+- **Resposta por voz**: botão **Voz: ligada/desligada**. Ligado, o OpenCode lê as respostas novas em voz alta.
+- **MCP `voice`**: ferramentas `speak`, `listen` e `voice_state`, para o próprio agente conversar por voz.
+- **Os textos dos botões seguem o idioma do OpenCode** (inglês por padrão; português e espanhol incluídos).
+
+Voz: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)), vozes pt-BR `pf_dora`, `pm_alex` e `pm_santa`.
+Reconhecimento: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (modelo `small`, int8).
+
+> **Projeto experimental e independente.** Não tem relação com o OpenCode nem com a Anomaly.
+> O plugin usa a API de plugins de GUI do OpenCode Desktop, que é experimental e pode mudar.
+> Testado apenas no Windows 11, com OpenCode Desktop 2.6.1 e teclado ABNT2.
+
+## Requisitos
+
+- Windows 10 ou 11
+- OpenCode Desktop **2.6.1 ou mais novo**
+- Python **3.10 a 3.14** (com "Add to PATH")
+- Um microfone e alto-falantes
+- Cerca de **1,5 GB** de disco e internet na instalação (modelos)
+
+## Instalação
+
+```powershell
+git clone https://github.com/<seu-usuario>/opencode-local-voice.git
+cd opencode-local-voice
+.\install.ps1
+```
+
+O instalador:
+1. cria `%USERPROFILE%\.opencode-voice` com um ambiente Python isolado e instala os pacotes;
+2. baixa os modelos: Kokoro (~337 MB, do repositório `kokoro-onnx` no GitHub) e Whisper `small` (~460 MB, do Hugging Face);
+3. registra o MCP `voice` e o plugin no `opencode.json` global (`%USERPROFILE%\.config\opencode\opencode.json`), com **backup** antes;
+4. não altera mais nada no sistema.
+
+Depois: feche e reabra o OpenCode Desktop e, em **Settings → Extensions → Plugins** (Configurações → Extensões → Plugins),
+aprove **Local Voice** (ele pede `process`, para iniciar o serviço local, e `network`, para falar com `127.0.0.1`).
+
+Se o seu `opencode.json` tiver comentários (JSONC), o instalador não o altera e mostra o trecho para colar à mão.
+Opções: `-InstallDir`, `-ConfigPath`, `-NoRegister`, `-SkipModels`.
+
+## Uso
+
+| Ação | Como |
+|---|---|
+| Ditar pelo botão | Clique em **Falar**, fale, clique de novo: o texto é colado no prompt |
+| Ditar de qualquer lugar | Segure o **Alt direito** (~0,4 s até o bipe agudo), fale, solte (bipe grave) |
+| Ouvir as respostas | Clique em **Voz: desligada** para ligar |
+| Parar de falar | Botão **Parar voz** (aparece enquanto fala) |
+
+Os botões só aparecem em sessões já criadas (depois da primeira mensagem); o atalho do Alt direito funciona sempre.
+Apertar outra tecla junto com o Alt cancela o ditado, então Alt+Tab e afins continuam normais.
+
+## Configuração
+
+Arquivo `%USERPROFILE%\.opencode-voice\voice_config.json` (criado no primeiro ajuste):
+
+```json
+{
+  "auto_speak": false,
+  "language": "pt-br",
+  "voice": "pf_dora",
+  "stt_language": "pt",
+  "speed": 1.0,
+  "input_device": null,
+  "output_device": null,
+  "whisper_model": "small",
+  "max_chars": 1200,
+  "hotkey": { "enabled": true, "key": "ralt", "hold_ms": 400 }
+}
+```
+
+- `language` / `voice`: idioma e voz do Kokoro. Português do Brasil: `pt-br` com `pf_dora`, `pm_alex` ou `pm_santa`.
+- `stt_language`: código de idioma do Whisper (`pt`, `en`, `es`...) ou `null` para detectar sozinho.
+- `input_device` / `output_device`: parte do nome do dispositivo (ex.: `"Realtek"`) ou o índice. `null` usa o padrão do Windows.
+- `hotkey.key`: `lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`, `f9` a `f12`, `capslock`. Para desligar: `"enabled": false`.
+- Reinicie o serviço depois de editar o arquivo à mão: `Invoke-RestMethod http://127.0.0.1:38217/quit -Method Post`
+  (ele é iniciado de novo sozinho quando você usa um botão).
+
+## Como funciona
+
+```
+OpenCode Desktop ── plugin "Local Voice" (botões) ─┐
+OpenCode (agente) ── MCP "voice" (speak/listen) ───┼─► serviço local  127.0.0.1:38217
+Alt direito (atalho global) ───────────────────────┘      Kokoro (fala) + faster-whisper (escuta), na CPU
+```
+
+O serviço escuta **somente em 127.0.0.1**. Nada é enviado para fora; a internet só é usada na instalação, para baixar os modelos.
+O log fica em `%USERPROFILE%\.opencode-voice\voice.log`.
+
+## Solução de problemas
+
+- **Botões não aparecem**: confirme a aprovação em Settings → Extensions → Plugins e reabra o Desktop. Em sessão nova só aparecem após a primeira mensagem.
+- **Atalho não grava**: veja o `voice.log` (cada etapa do atalho é registrada). Apps abertos como administrador podem bloquear o atalho global.
+- **Microfone errado**: ajuste `input_device` no `voice_config.json`.
+- **Porta ocupada**: o serviço usa a 38217; se outro programa a usar, mude `PORT` em `voice_service.py` e `voice_mcp.py`, e `BASE_URL` no `init.template.js` do plugin, e reinstale.
+
+## Desinstalar
+
+```powershell
+.\uninstall.ps1
+```
+
+Para o serviço, remove o MCP e o plugin do `opencode.json` (com backup) e apaga `%USERPROFILE%\.opencode-voice`.
+O modelo Whisper fica no cache do Hugging Face; `-RemoveWhisperCache` também o apaga.
+
+## Créditos e licenças
+
+Este repositório: MIT. Os modelos e bibliotecas têm licenças próprias (confira antes de redistribuir):
+Kokoro-82M (hexgrad), kokoro-onnx (thewh1teagle), faster-whisper (SYSTRAN) e Whisper (OpenAI).
+Os modelos não estão neste repositório: são baixados das fontes originais durante a instalação.

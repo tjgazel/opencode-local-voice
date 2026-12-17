@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+*.onnx
+voices-v1.0.bin
+voice_config.json
+voice.log
+node_modules/
+plugin/gui/init.js
+*.bak*

@@ -1,0 +1,300 @@
+// "Local Voice" plugin for OpenCode Desktop.
+// Buttons above the message box:
+//   Talk        -> click to record, click again to transcribe and paste into the prompt
+//   Voice: on   -> turns reading the replies aloud on/off
+//   Stop voice  -> shown only while the assistant is speaking
+// Everything talks to the local service at http://127.0.0.1:38217 (voice_service.py).
+// The button texts follow the OpenCode interface language (English by default).
+const plugin = require("@opencode/plugin")
+
+const BASE_URL = "http://127.0.0.1:38217"
+// The installer (tools/render_plugin.py) fills these in for this machine:
+const DIR = __VOICE_DIR__         // install folder
+const PYTHON = __VOICE_PYTHON__   // interpreter that starts the service (windowless on Windows)
+const SERVICE = __VOICE_SERVICE__ // the service script
+
+// Built-in texts. Add a language by copying "en" under its two-letter code (see README).
+const TEXTS = {
+  en: {
+    "talk": "Talk",
+    "talk.title": "Click, speak, then click again to paste the text into the prompt",
+    "recording": "Recording… (click to stop)",
+    "recording.title": "Click to stop and paste the text",
+    "transcribing": "Transcribing…",
+    "transcribing.title": "Turning your speech into text",
+    "starting": "Starting voice…",
+    "starting.title": "Starting the local voice service",
+    "voice.on": "Voice: on",
+    "voice.off": "Voice: off",
+    "voice.on.title": "Click to stop reading the replies aloud",
+    "voice.off.title": "Click to have the replies read aloud",
+    "stop": "Stop voice",
+    "stop.title": "Stop reading aloud",
+    "toast.title": "Local Voice",
+    "toast.nostart": "Could not start the voice service. See voice.log in the install folder.",
+    "toast.nomic": "Could not open the microphone.",
+    "toast.nospeech": "I did not hear anything. Try again, closer to the microphone.",
+    "toast.spawn": "Could not start the voice service: ",
+  },
+  pt: {
+    "talk": "Falar",
+    "talk.title": "Clique, fale e clique de novo para colar o texto no prompt",
+    "recording": "Gravando… (clique para parar)",
+    "recording.title": "Clique para parar e colar o texto",
+    "transcribing": "Transcrevendo…",
+    "transcribing.title": "Transformando sua fala em texto",
+    "starting": "Iniciando voz…",
+    "starting.title": "Iniciando o serviço de voz local",
+    "voice.on": "Voz: ligada",
+    "voice.off": "Voz: desligada",
+    "voice.on.title": "Clique para parar de ler as respostas em voz alta",
+    "voice.off.title": "Clique para o assistente ler as respostas em voz alta",
+    "stop": "Parar voz",
+    "stop.title": "Interromper a leitura em voz alta",
+    "toast.title": "Voz local",
+    "toast.nostart": "Não consegui iniciar o serviço de voz. Veja voice.log na pasta de instalação.",
+    "toast.nomic": "Não consegui abrir o microfone.",
+    "toast.nospeech": "Não ouvi nada. Tente de novo, mais perto do microfone.",
+    "toast.spawn": "Não consegui iniciar o serviço de voz: ",
+  },
+  es: {
+    "talk": "Hablar",
+    "talk.title": "Haz clic, habla y haz clic de nuevo para pegar el texto en el prompt",
+    "recording": "Grabando… (clic para parar)",
+    "recording.title": "Clic para parar y pegar el texto",
+    "transcribing": "Transcribiendo…",
+    "transcribing.title": "Convirtiendo tu voz en texto",
+    "starting": "Iniciando voz…",
+    "starting.title": "Iniciando el servicio de voz local",
+    "voice.on": "Voz: activada",
+    "voice.off": "Voz: desactivada",
+    "voice.on.title": "Clic para dejar de leer las respuestas en voz alta",
+    "voice.off.title": "Clic para que se lean las respuestas en voz alta",
+    "stop": "Detener voz",
+    "stop.title": "Detener la lectura en voz alta",
+    "toast.title": "Voz local",
+    "toast.nostart": "No se pudo iniciar el servicio de voz. Mira voice.log en la carpeta de instalación.",
+    "toast.nomic": "No se pudo abrir el micrófono.",
+    "toast.nospeech": "No oí nada. Inténtalo de nuevo, más cerca del micrófono.",
+    "toast.spawn": "No se pudo iniciar el servicio de voz: ",
+  },
+}
+// Locale ids/tags of the OpenCode language picker that map to a built-in language.
+const ALIASES = { br: "pt", "pt-br": "pt", pt: "pt", "pt-pt": "pt", es: "es", en: "en" }
+
+module.exports = plugin.defineWindow((ctx) => {
+  const Composer = ctx.GetService("Composer")
+  const Sessions = ctx.GetService("Sessions")
+  const Timeline = ctx.GetService("Timeline")
+  const Http = ctx.GetService("Http")
+  const Process = ctx.GetService("Process")
+  const Toast = ctx.GetService("Toast")
+  let I18n = null
+  try { I18n = ctx.GetService("I18n") } catch (e) {}
+
+  const changed = ctx.CreateSignal()
+  const contributions = []
+  let disposed = false
+  let pollHandle = null
+
+  // ---- interface language -> table of texts (English when unknown)
+  const currentLang = () => {
+    try {
+      const l = I18n && I18n.Locale()
+      const cands = l ? [String(l.tag || "").toLowerCase(), String(l.id || "").toLowerCase()] : []
+      for (const c of cands) {
+        if (ALIASES[c]) return ALIASES[c]
+        const p = c.split("-")[0]
+        if (ALIASES[p]) return ALIASES[p]
+      }
+    } catch (e) {}
+    return "en"
+  }
+  const tr = (key) => {
+    const table = TEXTS[currentLang()] || TEXTS.en
+    return table[key] !== undefined ? table[key] : TEXTS.en[key] !== undefined ? TEXTS.en[key] : key
+  }
+
+  // cached state (the truth lives in the service)
+  let st = { online: false, autoSpeak: false, speaking: false, recording: false }
+  let busy = "" // "", "transcribing", "starting"
+  let lastSpokenId = null
+  let startedService = false
+
+  const touch = () => {
+    changed.Fire()
+    for (const c of contributions) {
+      try { c.Refresh && c.Refresh() } catch (e) {}
+    }
+  }
+
+  const api = async (method, path, json, timeout) => {
+    return await Http.FetchAsync({ url: BASE_URL + path, method, json, timeout: timeout || 10 })
+  }
+
+  const ensureService = async () => {
+    const h = await api("GET", "/health", undefined, 2)
+    if (h.ok) return true
+    if (startedService) return false
+    startedService = true
+    busy = "starting"
+    touch()
+    try {
+      Process.Spawn({ program: PYTHON, args: [SERVICE], cwd: DIR, detached: true })
+    } catch (e) {
+      Toast.Error(tr("toast.title"), tr("toast.spawn") + e)
+      busy = ""
+      touch()
+      return false
+    }
+    for (let i = 0; i < 40; i++) {
+      await task.wait(0.5)
+      const r = await api("GET", "/health", undefined, 2)
+      if (r.ok) { busy = ""; touch(); return true }
+    }
+    busy = ""
+    touch()
+    Toast.Error(tr("toast.title"), tr("toast.nostart"))
+    return false
+  }
+
+  const refreshState = async () => {
+    const r = await api("GET", "/state", undefined, 3)
+    const prev = JSON.stringify(st)
+    if (r.ok && r.json) {
+      st = { online: true, autoSpeak: !!r.json.auto_speak, speaking: !!r.json.speaking, recording: !!r.json.recording }
+    } else {
+      st = { online: false, autoSpeak: false, speaking: false, recording: false }
+    }
+    if (JSON.stringify(st) !== prev) touch()
+  }
+
+  // ---- last finished assistant reply of this window's session
+  const lastAssistantTurn = () => {
+    try {
+      const session = Sessions.Routed()
+      if (!session) return null
+      const turns = Timeline.Turns(session.id) || []
+      for (let i = turns.length - 1; i >= 0; i--) {
+        if (turns[i].role === "assistant") return turns[i]
+      }
+    } catch (e) {}
+    return null
+  }
+
+  const markCurrentAsSpoken = () => {
+    const t = lastAssistantTurn()
+    lastSpokenId = t ? (t.messageId || t.id) : null
+  }
+
+  const speakNewResponse = async () => {
+    if (!st.autoSpeak) return
+    const t = lastAssistantTurn()
+    if (!t || !t.completed || !t.text) return
+    const id = t.messageId || t.id
+    if (id === lastSpokenId) return
+    lastSpokenId = id
+    await api("POST", "/speak", { text: t.text }, 10)
+  }
+
+  // ---- button actions
+  const toggleRecording = async () => {
+    if (busy) return
+    if (!(await ensureService())) return
+    await refreshState()
+    if (!st.recording) {
+      const r = await api("POST", "/listen/start", {}, 10)
+      if (!r.ok || !(r.json && r.json.ok)) Toast.Error(tr("toast.title"), tr("toast.nomic"))
+      await refreshState()
+      touch()
+      return
+    }
+    busy = "transcribing"
+    touch()
+    const r = await api("POST", "/listen/stop", {}, 180)
+    busy = ""
+    await refreshState()
+    const text = r.ok && r.json ? (r.json.text || "").trim() : ""
+    if (!text) {
+      Toast.Info(tr("toast.title"), tr("toast.nospeech"))
+    } else {
+      const existing = Composer.Text() || ""
+      const sep = existing.length > 0 && !/\s$/.test(existing) ? " " : ""
+      Composer.InsertText(sep + text)
+      Composer.Focus()
+    }
+    touch()
+  }
+
+  const toggleAutoSpeak = async () => {
+    if (busy) return
+    if (!(await ensureService())) return
+    const next = !st.autoSpeak
+    await api("POST", "/state", { auto_speak: next }, 5)
+    if (next) markCurrentAsSpoken() // only speak new replies
+    else await api("POST", "/stop", {}, 5)
+    await refreshState()
+    touch()
+  }
+
+  const stopSpeaking = async () => {
+    await api("POST", "/stop", {}, 5)
+    await refreshState()
+  }
+
+  // ---- buttons
+  contributions.push(ctx.AddComposerPill({
+    id: "talk",
+    order: 0,
+    show: () => {
+      if (busy === "transcribing") return { label: tr("transcribing"), icon: "voice-mic", tone: "accent", title: tr("transcribing.title") }
+      if (busy === "starting") return { label: tr("starting"), icon: "voice-mic", tone: "accent", title: tr("starting.title") }
+      if (st.recording) return { label: tr("recording"), icon: "voice-mic", tone: "danger", title: tr("recording.title") }
+      return { label: tr("talk"), icon: "voice-mic", title: tr("talk.title") }
+    },
+    run: () => { toggleRecording() },
+  }))
+
+  contributions.push(ctx.AddComposerPill({
+    id: "voice",
+    order: 1,
+    show: () => ({
+      label: st.autoSpeak ? tr("voice.on") : tr("voice.off"),
+      icon: "voice-speaker",
+      tone: st.autoSpeak ? "success" : undefined,
+      title: st.autoSpeak ? tr("voice.on.title") : tr("voice.off.title"),
+    }),
+    run: () => { toggleAutoSpeak() },
+  }))
+
+  contributions.push(ctx.AddComposerPill({
+    id: "stop",
+    order: 2,
+    show: () => (st.speaking ? { label: tr("stop"), icon: "voice-stop", tone: "warning", title: tr("stop.title") } : null),
+    run: () => { stopSpeaking() },
+  }))
+
+  // ---- watch loop (service state + new replies)
+  const loop = async () => {
+    if (disposed) return
+    try {
+      await refreshState()
+      if (st.online) await speakNewResponse()
+    } catch (e) {}
+    if (!disposed) pollHandle = task.delay(st.autoSpeak || st.recording || st.speaking ? 1.0 : 3.0, loop)
+  }
+
+  try {
+    Timeline.Changed.Connect(() => { speakNewResponse() })
+    Sessions.Changed.Connect(() => { touch() })
+    if (I18n) I18n.Changed.Connect(() => { touch() })
+  } catch (e) {}
+
+  markCurrentAsSpoken()
+  task.spawn(loop)
+
+  ctx.Disposing.Connect(() => {
+    disposed = true
+    try { if (pollHandle) task.cancel(pollHandle) } catch (e) {}
+  })
+})
