@@ -145,6 +145,7 @@ PRONUNCIATIONS_PT = {
     "claude": "clód", "api": "á pê í", "mcp": "ême cê pê", "cli": "cê éli í", "json": "jêison",
     "url": "u érre éli", "python": "páiton", "javascript": "jávascrípti", "typescript": "taipscrípti",
     "windows": "uíndous", "linux": "línucs", "readme": "ríd-mi", "whisper": "uísper", "kokoro": "cocóro",
+    "change": "chêinji", "changes": "chêinjis", "changelog": "chêinjilógui",
 }
 
 
