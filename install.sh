@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installer for opencode-local-voice (Linux).
+# Installer for opencode-local-voice (Linux, and macOS in experimental form).
 #
 # Usage:  ./install.sh [--install-dir DIR] [--config FILE] [--no-register] [--skip-models]
 #   --config FILE       opencode.json to change (default: ${XDG_CONFIG_HOME:-~/.config}/opencode/opencode.json)
@@ -45,17 +45,26 @@ for c in python3 python; do
     PY="$c"; break
   fi
 done
-[ -n "$PY" ] || die "Python 3.10+ not found. Install it (e.g. 'sudo apt install python3 python3-venv') and run this again."
+OS="$(uname -s)"
+[ -n "$PY" ] || die "Python 3.10+ not found. Install it ('sudo apt install python3 python3-venv' on Debian/Ubuntu, 'brew install python' on macOS) and run this again."
 say "Python: $($PY --version)"
 "$PY" -c 'import venv, ensurepip' 2>/dev/null || die "The Python 'venv' module is missing. On Debian/Ubuntu: sudo apt install python3-venv"
 
 # ---- 2. System libraries (only checked, never installed for you)
-if ! ldconfig -p 2>/dev/null | grep -q libportaudio; then
-  warn "PortAudio was not found (needed for the microphone and speakers)."
-  warn "  Debian/Ubuntu: sudo apt install libportaudio2     Fedora: sudo dnf install portaudio     Arch: sudo pacman -S portaudio"
-fi
 SESSION="${XDG_SESSION_TYPE:-unknown}"
-if [ "$SESSION" = "wayland" ]; then
+if [ "$OS" = "Darwin" ]; then
+  warn "macOS support is experimental. On first use macOS will ask for permissions:"
+  warn "  Microphone, and (System Settings > Privacy & Security) Accessibility + Input Monitoring for the hold-to-talk key and pasting."
+  warn "  The 'Right Alt' key of the config is the Right Option key."
+else
+  if ! ldconfig -p 2>/dev/null | grep -q libportaudio; then
+    warn "PortAudio was not found (needed for the microphone and speakers)."
+    warn "  Debian/Ubuntu: sudo apt install libportaudio2     Fedora: sudo dnf install portaudio     Arch: sudo pacman -S portaudio"
+  fi
+fi
+if [ "$OS" = "Darwin" ]; then
+  :
+elif [ "$SESSION" = "wayland" ]; then
   warn "Wayland session: the global hold-to-talk hotkey is not available (buttons and MCP tools still work)."
   command -v wl-copy >/dev/null 2>&1 && command -v wtype >/dev/null 2>&1 || warn "  For pasting on Wayland: sudo apt install wl-clipboard wtype"
 else
@@ -147,5 +156,5 @@ printf '\033[32mDone.\033[0m\n'
 echo "Next steps:"
 echo "  1. Quit and reopen OpenCode (Desktop 2.6.1 or newer)."
 echo "  2. In OpenCode Desktop: Settings > Extensions > Plugins, approve 'Local Voice' (it asks for 'process' and 'network')."
-echo "  3. Use the Talk / Voice buttons above the message box, or hold Right Alt to talk (X11 only)."
+echo "  3. Use the Talk / Voice buttons above the message box, or hold Right Alt to talk (Linux: X11 only; macOS: Right Option)."
 echo "To uninstall: ./uninstall.sh"

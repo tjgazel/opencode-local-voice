@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uninstalls opencode-local-voice (Linux): stops the service, removes the MCP server and plugin
+# Uninstalls opencode-local-voice (Linux and macOS): stops the service, removes the MCP server and plugin
 # from opencode.json and deletes the install folder (including the Kokoro models).
 #
 # Usage:  ./uninstall.sh [--install-dir DIR] [--config FILE] [--yes] [--remove-whisper-cache]

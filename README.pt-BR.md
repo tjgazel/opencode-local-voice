@@ -15,7 +15,7 @@ Reconhecimento: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (mod
 
 > **Projeto experimental e independente.** Não tem relação com o OpenCode nem com a Anomaly.
 > O plugin usa a API de plugins de GUI do OpenCode Desktop, que é experimental e pode mudar.
-> Testado no Windows 11, com OpenCode Desktop 2.6.1 e teclado ABNT2. **O instalador do Linux ainda não foi testado**; relatos e correções são bem-vindos.
+> Testado no Windows 11, com OpenCode Desktop 2.6.1 e teclado ABNT2. **O instalador do Linux ainda não foi testado e o suporte ao macOS é experimental** (ninguém rodou em um Mac ainda); relatos e correções são bem-vindos.
 
 ## Funciona no CLI do OpenCode?
 
@@ -34,10 +34,11 @@ Escolha a voz em **Configurações → Preferências**, na seção **Voz local**
 
 ## Requisitos
 
-- Windows 10/11, ou Linux (X11 para o atalho global; no Wayland os botões e o MCP funcionam, o atalho não)
+- Windows 10/11, Linux (X11 para o atalho global; no Wayland os botões e o MCP funcionam, o atalho não) ou macOS (experimental)
 - OpenCode Desktop **2.6.1 ou mais novo** (para os botões)
 - Python **3.10 a 3.14** (no Windows, com "Add to PATH"; no Debian/Ubuntu também `python3-venv`)
 - Só no Linux: PortAudio (`libportaudio2`), mais `xdotool` e `xclip` para colar no X11 (`wl-clipboard` e `wtype` no Wayland)
+- Só no macOS: Python do Homebrew ou do python.org. O macOS pede acesso ao **Microfone** e, para o atalho e a colagem, **Acessibilidade** e **Monitoramento de Entrada** (Ajustes do Sistema → Privacidade e Segurança). A tecla "Alt direito" é a tecla **Option direita**.
 - Um microfone e alto-falantes
 - Cerca de **1,5 GB** de disco e internet na instalação (modelos)
 
@@ -50,7 +51,7 @@ cd opencode-local-voice
 ```
 
 ```bash
-./install.sh           # Linux (opções: --install-dir, --config, --no-register, --skip-models)
+./install.sh           # Linux ou macOS (opções: --install-dir, --config, --no-register, --skip-models, --voice, --whisper)
 ```
 
 O instalador:

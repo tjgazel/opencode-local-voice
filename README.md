@@ -16,7 +16,7 @@ Recognition: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (`small
 
 > **Experimental and unaffiliated.** This project is not related to OpenCode or Anomaly.
 > The plugin uses OpenCode Desktop's GUI plugin API, which is experimental and may change.
-> Tested on Windows 11 with OpenCode Desktop 2.6.1 and a Brazilian ABNT2 keyboard. **The Linux installer is untested**; reports and fixes are welcome.
+> Tested on Windows 11 with OpenCode Desktop 2.6.1 and a Brazilian ABNT2 keyboard. **The Linux installer is untested and macOS support is experimental** (nobody has run it on a Mac yet); reports and fixes are welcome.
 
 ## Works with the OpenCode CLI too?
 
@@ -35,10 +35,11 @@ Pick the voice under **Settings → Preferences**, in the **Local Voice** sectio
 
 ## Requirements
 
-- Windows 10/11, or Linux (X11 for the global hotkey; on Wayland the buttons and MCP tools work, the hotkey does not)
+- Windows 10/11, Linux (X11 for the global hotkey; on Wayland the buttons and MCP tools work, the hotkey does not), or macOS (experimental)
 - OpenCode Desktop **2.6.1 or newer** (for the buttons)
 - Python **3.10 – 3.14** (on Windows, with "Add to PATH"; on Debian/Ubuntu also `python3-venv`)
 - Linux only: PortAudio (`libportaudio2`), plus `xdotool` and `xclip` for pasting on X11 (`wl-clipboard` and `wtype` on Wayland)
+- macOS only: Python from Homebrew or python.org. macOS asks for **Microphone** access and, for the hotkey and pasting, **Accessibility** and **Input Monitoring** (System Settings → Privacy & Security). The "Right Alt" key is the **Right Option** key.
 - A microphone and speakers
 - About **1.5 GB** of disk space and an internet connection during installation (models)
 
@@ -51,7 +52,7 @@ cd opencode-local-voice
 ```
 
 ```bash
-./install.sh           # Linux (options: --install-dir, --config, --no-register, --skip-models)
+./install.sh           # Linux or macOS (options: --install-dir, --config, --no-register, --skip-models, --voice, --whisper)
 ```
 
 The installer:

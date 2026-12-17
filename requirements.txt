@@ -4,4 +4,4 @@ sounddevice
 numpy
 faster-whisper
 mcp<2
-pynput; sys_platform == "linux"
+pynput; sys_platform != "win32"
