@@ -122,9 +122,13 @@ Arquivo `%USERPROFILE%\.opencode-voice\voice_config.json` (criado no primeiro aj
   "output_device": null,
   "whisper_model": "small",
   "max_chars": 1200,
+  "pronunciations": {},
   "hotkey": { "enabled": true, "key": "ralt", "hold_ms": 400 }
 }
 ```
+
+- `pronunciations`: suas próprias grafias para palavras que a voz lê mal, ex.: `{"kubernetes": "cubernétis"}`. Palavras inteiras, sem diferenciar maiúsculas; as suas valem mais que a lista embutida e funcionam em qualquer idioma.
+  Com voz em português, termos técnicos comuns em inglês (deploy, commit, push, branch, GitHub, API...) já têm uma grafia embutida; são aproximações feitas de ouvido, então corrija as que soarem estranhas.
 
 - `language` / `voice`: idioma e voz do Kokoro. Português do Brasil: `pt-br` com `pf_dora`, `pm_alex` ou `pm_santa`.
 - `stt_language`: código de idioma do Whisper (`pt`, `en`, `es`...) ou `null` para detectar sozinho.

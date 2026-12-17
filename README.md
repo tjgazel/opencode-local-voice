@@ -124,9 +124,13 @@ File `%USERPROFILE%\.opencode-voice\voice_config.json` (created on the first cha
   "output_device": null,
   "whisper_model": "small",
   "max_chars": 1200,
+  "pronunciations": {},
   "hotkey": { "enabled": true, "key": "ralt", "hold_ms": 400 }
 }
 ```
+
+- `pronunciations`: your own respellings for words the voice reads badly, e.g. `{"kubernetes": "cubernétis"}`. Whole words, case-insensitive; yours win over the built-in list and work in every language.
+  With a Portuguese voice, common English tech terms (deploy, commit, push, branch, GitHub, API...) already have a built-in respelling; these are approximations by ear, so fix any that sound off.
 
 - `language` / `voice`: Kokoro language and voice. Brazilian Portuguese: `pt-br` with `pf_dora`, `pm_alex` or `pm_santa`.
   American English: `en-us` with `af_heart`, `af_bella`, `am_adam`... (see the [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md)).

@@ -32,6 +32,7 @@ DEFAULTS = {
     "output_device": None,
     "whisper_model": "small",
     "max_chars": 1200,         # limit of spoken text per reply
+    "pronunciations": {},      # your own respellings, e.g. {"kubernetes": "cubernétis"}; see README
     # Global hold-to-talk hotkey: hold the key ~0.4 s, speak, release; the transcript is pasted in the focused app.
     # key: lalt, ralt, lctrl, rctrl, lshift, rshift, f9..f12, capslock
     "hotkey": {"enabled": True, "key": "ralt", "hold_ms": 400},
@@ -128,6 +129,39 @@ def list_voices():
     return out
 
 
+# Spoken respellings of English tech terms, so the Portuguese voice does not read them with Portuguese rules.
+# They are approximations written for Kokoro's pt-br voices; add or fix terms in "pronunciations" in voice_config.json
+# (your entries win, and apply to every language).
+PRONUNCIATIONS_PT = {
+    "deploy": "diplói", "commit": "cómiti", "push": "púchi", "pull request": "pul riquést", "merge": "mérji",
+    "branch": "brénchi", "bug": "bâgui", "build": "bíldi", "backend": "béquêndi", "frontend": "fronteêndi",
+    "framework": "freimuérqui", "script": "scrípti", "plugin": "plâguin", "cache": "quéchi", "token": "tôquen",
+    "prompt": "prômpti", "log": "lógui", "app": "épi", "github": "guíthâbi", "opencode": "ôupen côude",
+    "claude": "clód", "api": "á pê í", "mcp": "ême cê pê", "cli": "cê éli í", "json": "jêison",
+    "url": "u érre éli", "python": "páiton", "javascript": "jávascrípti", "typescript": "taipscrípti",
+    "windows": "uíndous", "linux": "línucs", "readme": "ríd-mi", "whisper": "uísper", "kokoro": "cocóro",
+}
+
+
+def pronunciation_table():
+    table = {}
+    if str(CFG["language"])[:2].lower() == "pt":
+        table.update(PRONUNCIATIONS_PT)
+    user = CFG.get("pronunciations")
+    if isinstance(user, dict):
+        table.update({str(k).lower(): str(v) for k, v in user.items()})
+    return table
+
+
+def apply_pronunciations(text):
+    table = pronunciation_table()
+    if not table:
+        return text
+    pattern = re.compile(r"(?<![\w])(" + "|".join(re.escape(k) for k in sorted(table, key=len, reverse=True)) + r")(?![\w])",
+                         re.I)
+    return pattern.sub(lambda m: table[m.group(1).lower()], text)
+
+
 CODE_FENCE = re.compile(r"```.*?```", re.S)
 URL = re.compile(r"https?://\S+")
 INLINE_CODE = re.compile(r"`([^`]*)`")
@@ -147,6 +181,7 @@ def clean_for_speech(text, max_chars):
     t = re.sub(r"^\s*\d+[.)]\s+", "", t, flags=re.M)
     t = re.sub(r"[*_~|]+", "", t)
     t = EMOJI.sub("", t)
+    t = apply_pronunciations(t)
     t = re.sub(r"\s*\n\s*", ". ", t)
     t = re.sub(r"\.\s*\.", ".", t)
     t = re.sub(r"\s{2,}", " ", t).strip()
