@@ -69,6 +69,46 @@ Options: `-InstallDir`, `-ConfigPath`, `-NoRegister`, `-SkipModels`.
 The buttons only show in sessions that already exist (after the first message); the Right Alt hotkey works everywhere.
 Pressing any other key together with Alt cancels the dictation, so Alt+Tab and friends keep working.
 
+## Choosing a voice and language
+
+The Kokoro download already contains **all 54 voices**, so changing voice never needs another download.
+The speech language and the listening (Whisper) language follow the voice you pick.
+
+| Language | Voices |
+|---|---|
+| Portuguese (Brazil) `pt-br` | `pf_dora` (default), `pm_alex`, `pm_santa` |
+| English (US) `en-us` | `af_heart`, `af_bella`, `af_nicole`, `af_sarah`, `af_sky`, `af_alloy`, `af_aoede`, `af_jessica`, `af_kore`, `af_nova`, `af_river`, `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_michael`, `am_onyx`, `am_puck`, `am_santa` |
+| English (UK) `en-gb` | `bf_alice`, `bf_emma`, `bf_isabella`, `bf_lily`, `bm_daniel`, `bm_fable`, `bm_george`, `bm_lewis` |
+| Spanish `es` | `ef_dora`, `em_alex`, `em_santa` |
+| French `fr-fr` | `ff_siwis` |
+| Italian `it` | `if_sara`, `im_nicola` |
+| Hindi `hi` | `hf_alpha`, `hf_beta`, `hm_omega`, `hm_psi` |
+| Japanese `ja` | `jf_alpha`, `jf_gongitsune`, `jf_nezumi`, `jf_tebukuro`, `jm_kumo` |
+| Chinese (Mandarin) `cmn` | `zf_xiaobei`, `zf_xiaoni`, `zf_xiaoxiao`, `zf_xiaoyi`, `zm_yunjian`, `zm_yunxi`, `zm_yunxia`, `zm_yunyang` |
+
+(`f` = female, `m` = male. Quality varies by language; English and Portuguese have the most training data.)
+
+**At install time**
+
+```powershell
+.\install.ps1 -Voice af_heart -WhisperModel base      # Windows
+```
+```bash
+./install.sh --voice af_heart --whisper base          # Linux
+```
+
+`-WhisperModel` / `--whisper` is the speech-recognition size: `tiny`, `base`, `small` (default, ~460 MB), `medium` or `large-v3`.
+Bigger is more accurate and slower on a CPU.
+
+**Later, without reinstalling**, while the service runs (it starts by itself when you use a button):
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:38217/voices                                   # list the voices
+Invoke-RestMethod http://127.0.0.1:38217/state -Method Post -ContentType application/json -Body '{"voice":"af_heart"}'
+```
+
+The choice is saved in `voice_config.json` (see below), which you can also edit by hand.
+
 ## Configuration
 
 File `%USERPROFILE%\.opencode-voice\voice_config.json` (created on the first change):

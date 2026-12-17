@@ -7,12 +7,17 @@
     -ConfigPath <file>     opencode.json to change (default: %USERPROFILE%\.config\opencode\opencode.json)
     -NoRegister            do not touch opencode.json (you register the MCP server and plugin by hand)
     -SkipModels            do not download the models now (Whisper downloads itself on first use)
+    -Voice <name>          Kokoro voice, e.g. pf_dora (default, Brazilian Portuguese), af_heart (US English),
+                           em_alex (Spanish). The speech language follows the voice. See the voice table in the README.
+    -WhisperModel <name>   speech-recognition size: tiny, base, small (default), medium, large-v3
 #>
 param(
     [string]$InstallDir = (Join-Path $env:USERPROFILE ".opencode-voice"),
     [string]$ConfigPath = (Join-Path $env:USERPROFILE ".config\opencode\opencode.json"),
     [switch]$NoRegister,
-    [switch]$SkipModels
+    [switch]$SkipModels,
+    [string]$Voice = "",
+    [ValidateSet("", "tiny", "base", "small", "medium", "large-v3")][string]$WhisperModel = ""
 )
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -75,11 +80,22 @@ if (-not $SkipModels) {
             Invoke-WebRequest "$base/$f" -OutFile $out -UseBasicParsing
         }
     }
-    Say "Downloading the Whisper 'small' speech-recognition model (about 460 MB, first time only)"
-    & $vpy -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8'); print('ok')"
+    $wm = if ($WhisperModel) { $WhisperModel } else { "small" }
+    Say "Downloading the Whisper '$wm' speech-recognition model (first time only; 'small' is about 460 MB)"
+    & $vpy -c "import sys; from faster_whisper import WhisperModel; WhisperModel(sys.argv[1], device='cpu', compute_type='int8'); print('ok')" $wm
     if ($LASTEXITCODE -ne 0) { Warn "Could not download Whisper now; it will try again on first use." }
 } else {
     Warn "Models not downloaded (-SkipModels). Put kokoro-v1.0.onnx and voices-v1.0.bin in $InstallDir before using it."
+}
+
+# ---- 4b. Voice choices
+if ($Voice -or $WhisperModel) {
+    Copy-Item (Join-Path $Repo "tools\write_config.py") $InstallDir -Force
+    $args2 = @((Join-Path $InstallDir "write_config.py"), $InstallDir)
+    if ($Voice) { $args2 += @("--voice", $Voice) }
+    if ($WhisperModel) { $args2 += @("--whisper", $WhisperModel) }
+    & $vpy @args2
+    if ($LASTEXITCODE -ne 0) { throw "Could not save the voice choice." }
 }
 
 # ---- 5. Register in OpenCode

@@ -6,19 +6,26 @@
 #   --config FILE       opencode.json to change (default: ${XDG_CONFIG_HOME:-~/.config}/opencode/opencode.json)
 #   --no-register       do not touch opencode.json (register the MCP server and plugin by hand)
 #   --skip-models       do not download the models now (Whisper downloads itself on first use)
+#   --voice NAME        Kokoro voice, e.g. pf_dora (default, Brazilian Portuguese), af_heart (US English), em_alex (Spanish).
+#                       The speech language follows the voice. See the voice table in the README.
+#   --whisper NAME      speech-recognition size: tiny, base, small (default), medium, large-v3
 set -euo pipefail
 
 INSTALL_DIR="$HOME/.opencode-voice"
 CONFIG_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
 REGISTER=1
 MODELS=1
+VOICE=""
+WHISPER=""
 while [ $# -gt 0 ]; do
   case "$1" in
+    --voice) VOICE="$2"; shift 2 ;;
+    --whisper) WHISPER="$2"; shift 2 ;;
     --install-dir) INSTALL_DIR="$2"; shift 2 ;;
     --config) CONFIG_PATH="$2"; shift 2 ;;
     --no-register) REGISTER=0; shift ;;
     --skip-models) MODELS=0; shift ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -88,11 +95,21 @@ if [ "$MODELS" = 1 ]; then
       else die "Neither curl nor wget found."; fi
     fi
   done
-  say "Downloading the Whisper 'small' speech-recognition model (about 460 MB, first time only)"
-  "$VPY" -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8'); print('ok')" \
+  WM="${WHISPER:-small}"
+  say "Downloading the Whisper '$WM' speech-recognition model (first time only; 'small' is about 460 MB)"
+  "$VPY" -c "import sys; from faster_whisper import WhisperModel; WhisperModel(sys.argv[1], device='cpu', compute_type='int8'); print('ok')" "$WM" \
     || warn "Could not download Whisper now; it will try again on first use."
 else
   warn "Models not downloaded (--skip-models). Put kokoro-v1.0.onnx and voices-v1.0.bin in $INSTALL_DIR before using it."
+fi
+
+# ---- 6b. Voice choices
+if [ -n "$VOICE" ] || [ -n "$WHISPER" ]; then
+  cp "$REPO/tools/write_config.py" "$INSTALL_DIR/"
+  args=("$INSTALL_DIR/write_config.py" "$INSTALL_DIR")
+  [ -n "$VOICE" ] && args+=(--voice "$VOICE")
+  [ -n "$WHISPER" ] && args+=(--whisper "$WHISPER")
+  "$VPY" "${args[@]}" || die "Could not save the voice choice."
 fi
 
 # ---- 7. Register in OpenCode

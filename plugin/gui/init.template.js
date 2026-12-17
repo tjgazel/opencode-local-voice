@@ -6,6 +6,7 @@
 // Everything talks to the local service at http://127.0.0.1:38217 (voice_service.py).
 // The button texts follow the OpenCode interface language (English by default).
 const plugin = require("@opencode/plugin")
+const ui = require("@opencode/ui")
 
 const BASE_URL = "http://127.0.0.1:38217"
 // The installer (tools/render_plugin.py) fills these in for this machine:
@@ -30,6 +31,11 @@ const TEXTS = {
     "voice.off.title": "Click to have the replies read aloud",
     "stop": "Stop voice",
     "stop.title": "Stop reading aloud",
+    "settings.title": "Local Voice",
+    "settings.voice": "Voice",
+    "settings.voice.desc": "The voice that reads the replies aloud. The speech language follows the voice. The list appears once the voice service is running.",
+    "settings.voice.placeholder": "Choose a voice",
+    "settings.voice.keywords": "voice speech tts speak kokoro language",
     "toast.title": "Local Voice",
     "toast.nostart": "Could not start the voice service. See voice.log in the install folder.",
     "toast.nomic": "Could not open the microphone.",
@@ -51,6 +57,11 @@ const TEXTS = {
     "voice.off.title": "Clique para o assistente ler as respostas em voz alta",
     "stop": "Parar voz",
     "stop.title": "Interromper a leitura em voz alta",
+    "settings.title": "Voz local",
+    "settings.voice": "Voz",
+    "settings.voice.desc": "A voz que lê as respostas em voz alta. O idioma da fala acompanha a voz. A lista aparece quando o serviço de voz está no ar.",
+    "settings.voice.placeholder": "Escolha uma voz",
+    "settings.voice.keywords": "voz fala tts falar kokoro idioma voice",
     "toast.title": "Voz local",
     "toast.nostart": "Não consegui iniciar o serviço de voz. Veja voice.log na pasta de instalação.",
     "toast.nomic": "Não consegui abrir o microfone.",
@@ -72,6 +83,11 @@ const TEXTS = {
     "voice.off.title": "Clic para que se lean las respuestas en voz alta",
     "stop": "Detener voz",
     "stop.title": "Detener la lectura en voz alta",
+    "settings.title": "Voz local",
+    "settings.voice": "Voz",
+    "settings.voice.desc": "La voz que lee las respuestas en voz alta. El idioma del habla sigue a la voz. La lista aparece cuando el servicio de voz está activo.",
+    "settings.voice.placeholder": "Elige una voz",
+    "settings.voice.keywords": "voz habla tts hablar kokoro idioma voice",
     "toast.title": "Voz local",
     "toast.nostart": "No se pudo iniciar el servicio de voz. Mira voice.log en la carpeta de instalación.",
     "toast.nomic": "No se pudo abrir el micrófono.",
@@ -116,7 +132,9 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   // cached state (the truth lives in the service)
-  let st = { online: false, autoSpeak: false, speaking: false, recording: false }
+  let st = { online: false, autoSpeak: false, speaking: false, recording: false, voice: "" }
+  let voices = null // [{id, language, gender}] once fetched from the service
+  let settingsContribution = null
   let busy = "" // "", "transcribing", "starting"
   let lastSpokenId = null
   let startedService = false
@@ -162,11 +180,36 @@ module.exports = plugin.defineWindow((ctx) => {
     const r = await api("GET", "/state", undefined, 3)
     const prev = JSON.stringify(st)
     if (r.ok && r.json) {
-      st = { online: true, autoSpeak: !!r.json.auto_speak, speaking: !!r.json.speaking, recording: !!r.json.recording }
+      st = { online: true, autoSpeak: !!r.json.auto_speak, speaking: !!r.json.speaking, recording: !!r.json.recording, voice: r.json.voice || "" }
     } else {
-      st = { online: false, autoSpeak: false, speaking: false, recording: false }
+      st = { online: false, autoSpeak: false, speaking: false, recording: false, voice: "" }
     }
     if (JSON.stringify(st) !== prev) touch()
+  }
+
+  // ---- voice list for the settings select (fetched once, when the service is up)
+  const LANG_ORDER = ["pt-br", "en-us", "en-gb", "es", "fr-fr", "it", "hi", "ja", "cmn"]
+  const LANG_NAMES = { "pt-br": "Português (BR)", "en-us": "English (US)", "en-gb": "English (UK)", es: "Español", "fr-fr": "Français", it: "Italiano", hi: "हिन्दी", ja: "日本語", cmn: "中文" }
+  const loadVoices = async () => {
+    if (voices || !st.online) return
+    const r = await api("GET", "/voices", undefined, 15)
+    if (r.ok && r.json && r.json.voices) {
+      voices = r.json.voices.slice().sort((a, b) => {
+        const ia = LANG_ORDER.indexOf(a.language), ib = LANG_ORDER.indexOf(b.language)
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (a.id < b.id ? -1 : 1)
+      })
+      if (settingsContribution) settingsContribution.Refresh()
+    }
+  }
+  const voiceLabel = (v) => {
+    const name = v.id.slice(3)
+    return (LANG_NAMES[v.language] || v.language || "?") + " · " + name.charAt(0).toUpperCase() + name.slice(1) + " (" + (v.gender === "female" ? "♀" : "♂") + ")"
+  }
+  const chooseVoice = async (id) => {
+    if (!id || id === st.voice) return
+    await api("POST", "/state", { voice: id }, 5)
+    await refreshState()
+    if (settingsContribution) settingsContribution.Refresh()
   }
 
   // ---- last finished assistant reply of this window's session
@@ -274,12 +317,35 @@ module.exports = plugin.defineWindow((ctx) => {
     run: () => { stopSpeaking() },
   }))
 
+  // ---- settings: a "Local Voice" section on the General page with a voice select
+  try {
+    settingsContribution = ctx.AddSettingsPage({
+      id: "local-voice",
+      title: tr("settings.title"),
+      page: "general",
+      entries: [{ id: "voice", title: tr("settings.voice"), description: tr("settings.voice.desc"), keywords: tr("settings.voice.keywords") }],
+      render: () => ui.settingsRow(
+        { id: "voice", title: tr("settings.voice"), description: tr("settings.voice.desc") },
+        ui.select({
+          value: st.voice,
+          placeholder: tr("settings.voice.placeholder"),
+          disabled: !voices,
+          options: (voices || []).map((v) => ({ value: v.id, label: voiceLabel(v) })),
+          onChange: (ev) => { chooseVoice(ev.value) },
+        })
+      ),
+    })
+    contributions.push(settingsContribution)
+  } catch (e) {
+    // an OpenCode version without settings pages: the buttons still work
+  }
+
   // ---- watch loop (service state + new replies)
   const loop = async () => {
     if (disposed) return
     try {
       await refreshState()
-      if (st.online) await speakNewResponse()
+      if (st.online) { await loadVoices(); await speakNewResponse() }
     } catch (e) {}
     if (!disposed) pollHandle = task.delay(st.autoSpeak || st.recording || st.speaking ? 1.0 : 3.0, loop)
   }

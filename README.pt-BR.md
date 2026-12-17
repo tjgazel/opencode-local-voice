@@ -67,6 +67,46 @@ Opções: `-InstallDir`, `-ConfigPath`, `-NoRegister`, `-SkipModels`.
 Os botões só aparecem em sessões já criadas (depois da primeira mensagem); o atalho do Alt direito funciona sempre.
 Apertar outra tecla junto com o Alt cancela o ditado, então Alt+Tab e afins continuam normais.
 
+## Escolher a voz e o idioma
+
+O download do Kokoro já traz **todas as 54 vozes**, então trocar de voz nunca exige novo download.
+O idioma da fala e o idioma da escuta (Whisper) acompanham a voz escolhida.
+
+| Idioma | Vozes |
+|---|---|
+| Português (Brasil) `pt-br` | `pf_dora` (padrão), `pm_alex`, `pm_santa` |
+| Inglês (EUA) `en-us` | `af_heart`, `af_bella`, `af_nicole`, `af_sarah`, `af_sky`, `af_alloy`, `af_aoede`, `af_jessica`, `af_kore`, `af_nova`, `af_river`, `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_michael`, `am_onyx`, `am_puck`, `am_santa` |
+| Inglês (Reino Unido) `en-gb` | `bf_alice`, `bf_emma`, `bf_isabella`, `bf_lily`, `bm_daniel`, `bm_fable`, `bm_george`, `bm_lewis` |
+| Espanhol `es` | `ef_dora`, `em_alex`, `em_santa` |
+| Francês `fr-fr` | `ff_siwis` |
+| Italiano `it` | `if_sara`, `im_nicola` |
+| Hindi `hi` | `hf_alpha`, `hf_beta`, `hm_omega`, `hm_psi` |
+| Japonês `ja` | `jf_alpha`, `jf_gongitsune`, `jf_nezumi`, `jf_tebukuro`, `jm_kumo` |
+| Chinês (mandarim) `cmn` | `zf_xiaobei`, `zf_xiaoni`, `zf_xiaoxiao`, `zf_xiaoyi`, `zm_yunjian`, `zm_yunxi`, `zm_yunxia`, `zm_yunyang` |
+
+(`f` = feminina, `m` = masculina. A qualidade varia por idioma; inglês e português têm mais dados de treino.)
+
+**Na instalação**
+
+```powershell
+.\install.ps1 -Voice pm_alex -WhisperModel base       # Windows
+```
+```bash
+./install.sh --voice pm_alex --whisper base           # Linux
+```
+
+`-WhisperModel` / `--whisper` é o tamanho do reconhecimento de fala: `tiny`, `base`, `small` (padrão, ~460 MB), `medium` ou `large-v3`.
+Maior = mais preciso e mais lento na CPU.
+
+**Depois, sem reinstalar**, com o serviço no ar (ele sobe sozinho quando você usa um botão):
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:38217/voices                                   # lista as vozes
+Invoke-RestMethod http://127.0.0.1:38217/state -Method Post -ContentType application/json -Body '{"voice":"pm_alex"}'
+```
+
+A escolha fica salva no `voice_config.json` (veja abaixo), que também pode ser editado à mão.
+
 ## Configuração
 
 Arquivo `%USERPROFILE%\.opencode-voice\voice_config.json` (criado no primeiro ajuste):

@@ -108,6 +108,26 @@ def get_kokoro():
         return _kokoro
 
 
+# Kokoro voice-name prefix -> (Kokoro language, Whisper language)
+VOICE_LANGS = {
+    "a": ("en-us", "en"), "b": ("en-gb", "en"), "e": ("es", "es"), "f": ("fr-fr", "fr"),
+    "h": ("hi", "hi"), "i": ("it", "it"), "j": ("ja", "ja"), "p": ("pt-br", "pt"), "z": ("cmn", "zh"),
+}
+
+
+def voice_language(name):
+    """('pt-br', 'pt') for 'pf_dora', or None for an unknown prefix."""
+    return VOICE_LANGS.get(str(name)[:1])
+
+
+def list_voices():
+    out = []
+    for v in sorted(get_kokoro().get_voices()):
+        lang = voice_language(v)
+        out.append({"id": v, "language": lang[0] if lang else None, "gender": "female" if v[1:2] == "f" else "male"})
+    return out
+
+
 CODE_FENCE = re.compile(r"```.*?```", re.S)
 URL = re.compile(r"https?://\S+")
 INLINE_CODE = re.compile(r"`([^`]*)`")
@@ -352,6 +372,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/health", "/state"):
             return self._send(200, self._state())
+        if self.path == "/voices":
+            return self._send(200, {"ok": True, "current": CFG["voice"], "voices": list_voices()})
         self._send(404, {"ok": False, "error": "not found"})
 
     def do_POST(self):
@@ -362,6 +384,12 @@ class Handler(BaseHTTPRequestHandler):
                 for k in ("auto_speak", "language", "voice", "stt_language", "speed", "input_device", "output_device"):
                     if k in b:
                         CFG[k] = b[k]
+                # picking a voice also switches the speech language and the listening language (unless given)
+                lang = voice_language(b["voice"]) if "voice" in b else None
+                if lang and "language" not in b:
+                    CFG["language"] = lang[0]
+                if lang and "stt_language" not in b:
+                    CFG["stt_language"] = lang[1]
                 if isinstance(b.get("hotkey"), dict):
                     CFG["hotkey"] = {**CFG.get("hotkey", {}), **b["hotkey"]}
                 save_cfg(CFG)
