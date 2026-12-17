@@ -29,9 +29,9 @@ The **Talk** and **Voice** buttons sit above the message box:
 
 ![The Talk and Voice buttons above the message box](docs/images/composer-buttons.png)
 
-Pick the voice under **Settings → Preferences**, in the **Local Voice** section at the bottom of the page:
+Under **Settings → Preferences**, the **Local Voice** section at the bottom of the page has the voice select, the **Start / Stop / Restart** buttons for the voice service and the **Port** field:
 
-![The Local Voice section in Preferences, with the voice select](docs/images/settings-voice.png)
+![The Local Voice section in Preferences: voice, service buttons and port](docs/images/settings-voice.png)
 
 ## Requirements
 
