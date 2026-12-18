@@ -1,9 +1,21 @@
-"""Control the local voice service: start, stop, restart, change its port.
+"""Command line for the local voice service: start/stop it, spoken replies on/off, the voice, the port, updates.
 
-Usage: python voice_ctl.py info | start | stop | restart | set-port <port>
+Run it through the `voice` shortcut in this folder (or `python voice_ctl.py ...`). Everything starts with `voice`:
 
-Standard library only. Every command prints one line of JSON. Used by the "Local Voice" settings buttons
-and handy from a terminal when the service is stuck:  python voice_ctl.py restart
+  voice status                      one look: running, port, spoken replies, voice, version
+  voice server start|stop|restart   the voice service (server status = status)
+  voice server port <port>          change the service port (1024-65535)
+  voice replies on|off              spoken replies (the same switch as the Voice button); `voice replies` shows it
+  voice voice                       the current voice
+  voice voice list                  the voice ids
+  voice voice set <id>              switch voice (the service must be running)
+  voice plugin check                is there a newer plugin release? (exit code 10 when there is)
+  voice plugin update [vX.Y.Z]      install the latest (or that) release; settings and models are kept
+
+The older flat forms still work (start, stop, restart, set-port, info, voices, update check|apply): the settings
+buttons use some of them.
+
+Standard library only. Every command prints one line of JSON (plugin check/update print what voice_update.py prints).
 """
 import json
 import os
@@ -163,10 +175,117 @@ def set_port(value):
     return {"ok": True, "port": p}
 
 
+def version():
+    try:
+        with open(os.path.join(BASE, "VERSION"), encoding="utf-8-sig") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def status():
+    out = {"ok": True, "version": version(), "port": port(), "running": False}
+    st = mine()
+    if st:
+        out.update(running=True, replies="on" if st.get("auto_speak") else "off", voice=st.get("voice"),
+                   speaking=bool(st.get("speaking")))
+    else:
+        cfg = load_cfg()
+        out.update(replies="on" if cfg.get("auto_speak") else "off", voice=cfg.get("voice"))
+    return out
+
+
+def replies(value):
+    """Spoken replies on/off. Applies at once when the service runs, otherwise it is saved for the next start."""
+    if value not in ("on", "off"):
+        return {"ok": False, "error": "usage: replies on|off"}
+    want = value == "on"
+    if mine():
+        try:
+            call("/state", {"auto_speak": want}, timeout=5)
+        except Exception as e:
+            return {"ok": False, "error": f"the service did not answer: {e}"}
+        return {"ok": True, "replies": value, "running": True}
+    cfg = load_cfg()
+    cfg["auto_speak"] = want
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    return {"ok": True, "replies": value, "running": False, "note": "saved; it applies when the service starts"}
+
+
+def voices():
+    if not mine():
+        return {"ok": False, "error": "the service is not running; start it first (voice_ctl.py start)"}
+    try:
+        r = call("/voices", timeout=60)       # the first call loads the voice model
+    except Exception as e:
+        return {"ok": False, "error": f"the service did not answer: {e}"}
+    return {"ok": True, "current": r.get("current"), "voices": [v["id"] for v in r.get("voices", [])]}
+
+
+def voice(name=None):
+    if name is None:
+        return {"ok": True, "voice": (mine() or load_cfg()).get("voice")}
+    if not mine():
+        return {"ok": False, "error": "the service is not running; start it first (voice_ctl.py start)"}
+    known = voices()
+    if not known.get("ok"):
+        return known
+    if name not in known["voices"]:
+        return {"ok": False, "error": f"unknown voice '{name}'; run: voice_ctl.py voices", "voices": known["voices"]}
+    try:
+        call("/state", {"voice": name}, timeout=10)      # also switches the speech and listening language
+    except Exception as e:
+        return {"ok": False, "error": f"the service did not answer: {e}"}
+    return {"ok": True, "voice": name}
+
+
+def update(args):
+    """Plugin updates: runs voice_update.py (check | apply [tag]) and passes its output and exit code through."""
+    if not args or args[0] not in ("check", "apply"):
+        print(json.dumps({"ok": False, "error": "usage: update check | update apply [vX.Y.Z]"}))
+        return 1
+    return subprocess.run([sys.executable, os.path.join(BASE, "voice_update.py")] + args).returncode
+
+
+USAGE = ("usage: voice status | voice server start|stop|restart|port <n> | voice replies on|off | "
+         "voice voice [list|set <id>] | voice plugin check|update [vX.Y.Z]")
+
+
+def normalize(argv):
+    """Grouped commands ('server start', 'plugin check', 'voice set X') -> the flat form main() runs."""
+    if len(argv) >= 2 and argv[0] == "server":
+        if argv[1] == "port":
+            return ["set-port"] + argv[2:]
+        if argv[1] in ("start", "stop", "restart"):
+            return [argv[1]]
+        if argv[1] == "status":
+            return ["status"]
+    if argv and argv[0] == "plugin":
+        sub = argv[1] if len(argv) > 1 else ""
+        if sub == "check":
+            return ["update", "check"]
+        if sub in ("update", "apply"):
+            return ["update", "apply"] + argv[2:]
+    if len(argv) >= 2 and argv[0] == "voice":
+        if argv[1] == "list":
+            return ["voices"]
+        if argv[1] == "set":
+            return ["voice"] + argv[2:] if len(argv) > 2 else ["voice-set-missing"]
+        return argv
+    return argv
+
+
 def main():
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "info"
-    if cmd == "info":
-        out = {"ok": True, "port": port(), "running": bool(mine())}
+    argv = normalize(sys.argv[1:])
+    cmd = argv[0] if argv else "status"
+    if cmd == "update":
+        return update(argv[1:])
+    if cmd == "voice-set-missing":
+        print(json.dumps({"ok": False, "error": "usage: voice voice set <id>  (see: voice voice list)"}))
+        return 1
+    if cmd in ("status", "info"):
+        out = status()
     elif cmd == "start":
         out = start()
     elif cmd == "stop":
@@ -174,11 +293,17 @@ def main():
     elif cmd == "restart":
         stop()
         out = start()
-    elif cmd == "set-port" and len(sys.argv) > 2:
-        out = set_port(sys.argv[2])
+    elif cmd == "replies":
+        out = replies(argv[1].lower()) if len(argv) > 1 else {"ok": True, "replies": status()["replies"]}
+    elif cmd == "voice":
+        out = voice(argv[1] if len(argv) > 1 else None)
+    elif cmd == "voices":
+        out = voices()
+    elif cmd == "set-port" and len(argv) > 1:
+        out = set_port(argv[1])
     else:
-        out = {"ok": False, "error": "usage: voice_ctl.py info|start|stop|restart|set-port <port>"}
-    print(json.dumps(out))
+        out = {"ok": False, "error": USAGE}
+    print(json.dumps(out, ensure_ascii=False))
     return 0 if out.get("ok") else 1
 
 

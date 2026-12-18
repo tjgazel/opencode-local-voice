@@ -172,7 +172,7 @@ The log is `voice.log` in the install folder.
 - **Hotkey does not record**: read `voice.log` (every hotkey step is logged). Apps running as administrator can block a global hotkey.
 - **Wrong microphone**: set `input_device` in `voice_config.json`.
 - **Voice stuck or silent**: open **Settings → Preferences → Local Voice** and click **Restart**. If the service hangs and does not answer, Restart ends the process and starts it again.
-  The same from a terminal: `python voice_ctl.py restart` (also `start`, `stop`, `info`) inside the install folder, using the `.venv` Python.
+  The same from a terminal: `voice server restart` (also `start`, `stop`), see [Command line](#command-line).
 - **Port in use**: the service listens on 38217 by default. If another program has that port, type another one (1024 to 65535) under **Settings → Preferences → Local Voice → Port** and click **Apply**.
   The service restarts on the new port; it is saved as `"port"` in `voice_config.json`, and the MCP server and the plugin follow it.
 
@@ -182,28 +182,41 @@ Button texts live in the `TEXTS` table at the top of `plugin/gui/init.template.j
 two-letter code, translate it, and add the OpenCode locale id/tag to `ALIASES` if it differs. Unknown languages fall back to English.
 Pull requests are welcome.
 
+## Command line
+
+Everything in the settings page is also available from a terminal, so it works with the OpenCode CLI too. The install folder has a `voice` shortcut; every command starts with `voice`:
+
+```powershell
+cd $env:USERPROFILE\.config\opencode\local-voice      # Linux / macOS: cd ~/.config/opencode/local-voice
+.\voice status                      # Linux / macOS: ./voice status
+```
+
+| Command | What it does |
+|---|---|
+| `voice status` | One look: running or not, port, spoken replies, voice, plugin version |
+| `voice server start` / `stop` / `restart` | The voice service |
+| `voice server port 38300` | Change the service port (1024 to 65535) |
+| `voice replies on` / `off` | Spoken replies (the same switch as the **Voice** button); `voice replies` shows it |
+| `voice voice` / `voice voice list` | The current voice / the voice ids |
+| `voice voice set pm_alex` | Switch voice (the service must be running) |
+| `voice plugin check` / `update` | Look for a newer release / install it, see [Updating](#updating) |
+
+Every command prints one line of JSON and exits with `0` when it worked. To type just `voice` from anywhere, add the install folder to your `PATH`. Voice input needs no command: hold Right Alt (Right Option on macOS) to talk.
+
+To keep the MCP server out of a session without uninstalling anything, set `"disabled": true` on the `voice` entry under `mcp.servers` in `opencode.json` and restart OpenCode (or turn it off for now with Space in the `/mcps` dialog). The settings buttons and the service keep working; `voice server stop` ends the service.
+
 ## Updating
 
 **From OpenCode:** in **Settings → Preferences → Local Voice**, the **Plugin version** row shows the installed version. Press **Check for updates**; if a newer release exists, a **Update to X** button appears, and nothing is installed until you press it. It downloads that release from this repository on GitHub (only tags named `vX.Y.Z`), runs its installer over your install folder (settings and models are kept) and writes what it did to `update.log`. Then quit and reopen OpenCode. Nothing is checked in the background: GitHub is only contacted when you press the button.
 
-**From the terminal (no Desktop needed, e.g. with the OpenCode CLI):** the updater is a plain script in your install folder (`~/.config/opencode/local-voice`). It does the same thing as the button. Run it with the Python of that folder's virtual environment:
+**From the terminal (no Desktop needed, e.g. with the OpenCode CLI):** use the [`voice` command](#command-line) from your install folder. It does the same thing as the button:
 
 ```powershell
-# Windows
-$py = "$env:USERPROFILE\.config\opencode\local-voice\.venv\Scripts\python.exe"
-$up = "$env:USERPROFILE\.config\opencode\local-voice\voice_update.py"
-& $py $up check      # only asks GitHub; prints {"current": ..., "latest": ..., "newer": true|false}
-& $py $up apply      # installs the latest release (or: apply v0.1.2 for a specific one)
+voice plugin check     # only asks GitHub: {"current": ..., "latest": ..., "newer": true|false}
+voice plugin update    # installs the latest release (or: voice plugin update v0.1.2)
 ```
 
-```bash
-# Linux / macOS
-cd ~/.config/opencode/local-voice
-.venv/bin/python voice_update.py check
-.venv/bin/python voice_update.py apply
-```
-
-`check` exits with `10` when a newer release exists (`0` when you are up to date), so it works in scripts. `apply` keeps your settings and models, restarts the voice service if it was running, and logs to `update.log`. Then quit and reopen OpenCode.
+`voice plugin check` exits with `10` when a newer release exists (`0` when you are up to date), so it works in scripts. `voice plugin update` keeps your settings and models, restarts the voice service if it was running, and logs to `update.log`. Then quit and reopen OpenCode.
 
 **By hand:** pull the latest version and run the installer again. It keeps your `voice_config.json` and the downloaded models, stops the running service so the new code takes over, and backs up `opencode.json` before registering again:
 

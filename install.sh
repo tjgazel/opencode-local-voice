@@ -96,6 +96,7 @@ fi
 cp "$REPO"/src/*.py "$INSTALL_DIR/"
 cp "$REPO/VERSION" "$INSTALL_DIR/"
 cp "$REPO/tools/opencode_config.py" "$REPO/tools/render_plugin.py" "$INSTALL_DIR/"
+cp "$REPO/tools/voice" "$INSTALL_DIR/voice" && chmod +x "$INSTALL_DIR/voice"
 cp "$REPO/plugin/package.json" "$INSTALL_DIR/plugin/"
 cp "$REPO/plugin/gui/plugin.toml" "$REPO/plugin/gui/init.template.js" "$INSTALL_DIR/plugin/gui/"
 cp "$REPO"/plugin/gui/icons/* "$INSTALL_DIR/plugin/gui/icons/"

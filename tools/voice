@@ -1,0 +1,4 @@
+#!/bin/sh
+# Shortcut for voice_ctl.py (run "voice" with no arguments for the status). See voice_ctl.py for the commands.
+DIR="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")" && pwd)"
+exec "$DIR/.venv/bin/python" "$DIR/voice_ctl.py" "$@"
