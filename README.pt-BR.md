@@ -173,7 +173,7 @@ O log é o `voice.log` na pasta de instalação.
 
 ## Linha de comando
 
-Tudo o que a tela de configurações faz também dá para fazer num terminal, então funciona com a CLI do OpenCode. Todo comando começa com `voice`. O instalador o coloca no seu `PATH` (no `PATH` do usuário no Windows, sem precisar de administrador; um link em `~/.local/bin` no Linux e no macOS, mais uma linha marcada no `~/.bashrc` ou `~/.zshrc` se essa pasta ainda não estava no `PATH`). Então, num **terminal novo**, de qualquer pasta:
+Tudo o que a tela de configurações faz também dá para fazer num terminal, então funciona com a CLI do OpenCode. Todo comando começa com `voice`. O instalador o coloca no seu `PATH` (no `PATH` do usuário no Windows, sem precisar de administrador; um link em `~/.local/bin` no Linux e no macOS, mais uma linha marcada no `~/.bashrc` ou `~/.zshrc` se essa pasta ainda não estava no `PATH`). Então, num **terminal novo** (PowerShell, cmd ou Git Bash), de qualquer pasta:
 
 ```powershell
 voice status

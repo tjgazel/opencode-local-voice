@@ -184,7 +184,7 @@ Pull requests are welcome.
 
 ## Command line
 
-Everything in the settings page is also available from a terminal, so it works with the OpenCode CLI too. Every command starts with `voice`. The installer puts it on your `PATH` (your user `PATH` on Windows, no administrator needed; a link in `~/.local/bin` on Linux and macOS, plus one marked line in `~/.bashrc` or `~/.zshrc` if that folder was not on the `PATH` yet), so in a **new terminal**, from any folder:
+Everything in the settings page is also available from a terminal, so it works with the OpenCode CLI too. Every command starts with `voice`. The installer puts it on your `PATH` (your user `PATH` on Windows, no administrator needed; a link in `~/.local/bin` on Linux and macOS, plus one marked line in `~/.bashrc` or `~/.zshrc` if that folder was not on the `PATH` yet), so in a **new terminal** (PowerShell, cmd or Git Bash), from any folder:
 
 ```powershell
 voice status

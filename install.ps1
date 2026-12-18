@@ -68,6 +68,7 @@ Copy-Item (Join-Path $Repo "src\*.py") $InstallDir -Force
 Copy-Item (Join-Path $Repo "VERSION") $InstallDir -Force
 Copy-Item (Join-Path $Repo "tools\opencode_config.py") $InstallDir -Force
 Copy-Item (Join-Path $Repo "tools\voice.cmd") $InstallDir -Force
+Copy-Item (Join-Path $Repo "tools\voice") $InstallDir -Force   # the same command for Git Bash
 $pluginDst = Join-Path $InstallDir "plugin"
 New-Item -ItemType Directory -Force (Join-Path $pluginDst "gui\icons") | Out-Null
 Copy-Item (Join-Path $Repo "plugin\package.json") $pluginDst -Force

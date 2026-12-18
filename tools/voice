@@ -1,6 +1,7 @@
 #!/bin/sh
 # Shortcut for voice_ctl.py (run "voice" with no arguments for the status). See voice_ctl.py for the commands.
-# Works through a symlink (the installer links it into ~/.local/bin): it follows the link to find its own folder.
+# Linux/macOS: the installer links it into ~/.local/bin, so it follows symlinks to find its own folder.
+# Windows: this is what Git Bash runs when you type `voice` (PowerShell and cmd use voice.cmd).
 SRC="$0"
 while [ -L "$SRC" ]; do
   LINK="$(readlink "$SRC")"
@@ -10,4 +11,5 @@ while [ -L "$SRC" ]; do
   esac
 done
 DIR="$(cd "$(dirname "$SRC")" && pwd)"
-exec "$DIR/.venv/bin/python" "$DIR/voice_ctl.py" "$@"
+if [ -x "$DIR/.venv/Scripts/python.exe" ]; then PY="$DIR/.venv/Scripts/python.exe"; else PY="$DIR/.venv/bin/python"; fi
+exec "$PY" "$DIR/voice_ctl.py" "$@"
