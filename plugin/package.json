@@ -1,6 +1,6 @@
 {
   "name": "opencode-local-voice",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Voice buttons (talk and spoken replies) for OpenCode Desktop, backed by a local CPU-only voice service",
   "license": "MIT",
   "private": true,
