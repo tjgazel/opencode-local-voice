@@ -62,6 +62,18 @@ const TEXTS = {
     "settings.update.updating": "Updating… this can take a few minutes.",
     "settings.update.done": "Updated. Quit and reopen OpenCode to use the new version.",
     "settings.update.failed": "Could not update. See update.log in the install folder.",
+    "settings.pron": "Pronunciation",
+    "settings.pron.desc": "Teach the voice how to say a word. Type the word, then how it should sound (spell it the way it is spoken), then press Add. It applies at once.",
+    "settings.pron.builtin": "Built in for Portuguese:",
+    "settings.pron.terms": "English tech terms.",
+    "settings.pron.word": "Word",
+    "settings.pron.say": "How to say it",
+    "settings.pron.add": "Add",
+    "settings.pron.hear": "Hear",
+    "settings.pron.remove": "Remove",
+    "settings.pron.empty": "No words of your own yet.",
+    "toast.pronbad": "Type the word and how it should be said.",
+    "toast.pronfail": "Could not save the pronunciation. Is the voice service running?",
     "toast.updated": "Plugin updated. Quit and reopen OpenCode to finish.",
     "toast.updatefail": "Could not update the plugin. See update.log in the install folder.",
     "toast.updatenet": "Could not reach GitHub. Check your connection.",
@@ -116,6 +128,18 @@ const TEXTS = {
     "settings.update.updating": "Atualizando… isso pode levar alguns minutos.",
     "settings.update.done": "Atualizado. Feche e abra o OpenCode para usar a nova versão.",
     "settings.update.failed": "Não foi possível atualizar. Veja o update.log na pasta de instalação.",
+    "settings.pron": "Pronúncia",
+    "settings.pron.desc": "Ensine a voz a falar uma palavra. Digite a palavra e depois como ela deve soar (escreva do jeito que se fala) e clique em Adicionar. Vale na hora.",
+    "settings.pron.builtin": "Já incluídos para o português:",
+    "settings.pron.terms": "termos técnicos em inglês.",
+    "settings.pron.word": "Palavra",
+    "settings.pron.say": "Como falar",
+    "settings.pron.add": "Adicionar",
+    "settings.pron.hear": "Ouvir",
+    "settings.pron.remove": "Remover",
+    "settings.pron.empty": "Nenhuma palavra sua ainda.",
+    "toast.pronbad": "Digite a palavra e como ela deve ser falada.",
+    "toast.pronfail": "Não foi possível salvar a pronúncia. O serviço de voz está rodando?",
     "toast.updated": "Plugin atualizado. Feche e abra o OpenCode para concluir.",
     "toast.updatefail": "Não foi possível atualizar o plugin. Veja o update.log na pasta de instalação.",
     "toast.updatenet": "Não foi possível acessar o GitHub. Verifique a conexão.",
@@ -170,6 +194,18 @@ const TEXTS = {
     "settings.update.updating": "Actualizando… puede tardar unos minutos.",
     "settings.update.done": "Actualizado. Cierra y abre OpenCode para usar la nueva versión.",
     "settings.update.failed": "No se pudo actualizar. Mira update.log en la carpeta de instalación.",
+    "settings.pron": "Pronunciación",
+    "settings.pron.desc": "Enseña a la voz cómo decir una palabra. Escribe la palabra, luego cómo debe sonar (escríbela como se pronuncia) y pulsa Añadir. Se aplica al instante.",
+    "settings.pron.builtin": "Incluidos para el portugués:",
+    "settings.pron.terms": "términos técnicos en inglés.",
+    "settings.pron.word": "Palabra",
+    "settings.pron.say": "Cómo decirla",
+    "settings.pron.add": "Añadir",
+    "settings.pron.hear": "Escuchar",
+    "settings.pron.remove": "Quitar",
+    "settings.pron.empty": "Aún no hay palabras tuyas.",
+    "toast.pronbad": "Escribe la palabra y cómo debe decirse.",
+    "toast.pronfail": "No se pudo guardar la pronunciación. ¿Está en marcha el servicio de voz?",
     "toast.updated": "Plugin actualizado. Cierra y abre OpenCode para terminar.",
     "toast.updatefail": "No se pudo actualizar el plugin. Mira update.log en la carpeta de instalación.",
     "toast.updatenet": "No se pudo acceder a GitHub. Revisa la conexión.",
@@ -307,6 +343,65 @@ module.exports = plugin.defineWindow((ctx) => {
     await refreshState()
     serviceBusy = ""
     touch()
+  }
+
+  // ---- pronunciation: the user's own respellings, kept by the service in voice_config.json and applied at once
+  let pron = { user: {}, builtin: 0 }
+  let pronLoaded = false
+  const wordEditor = ctx.CreateEditor("")
+  const sayEditor = ctx.CreateEditor("")
+  const loadPron = async () => {
+    if (pronLoaded || !st.online) return
+    const r = await api("GET", "/pronunciations", undefined, 5)
+    if (r.ok && r.json && r.json.user) {
+      pron = { user: r.json.user, builtin: r.json.builtin_count || 0 }
+      pronLoaded = true
+      touch()
+    }
+  }
+  const changePron = async (body) => {
+    const r = await api("POST", "/pronunciations", body, 10)
+    if (r.ok && r.json && r.json.user) {
+      pron = { user: r.json.user, builtin: r.json.builtin_count || 0 }
+      touch()
+      return true
+    }
+    Toast.Error(tr("toast.title"), tr("toast.pronfail"))
+    return false
+  }
+  const addPron = async () => {
+    const w = wordEditor.Text().trim()
+    const s = sayEditor.Text().trim()
+    if (!w || !s) { Toast.Error(tr("toast.title"), tr("toast.pronbad")); return }
+    if (await changePron({ set: { [w]: s } })) { wordEditor.SetText(""); sayEditor.SetText("") }
+  }
+  const hear = async (text) => {
+    if (!text) return
+    await api("POST", "/speak", { text }, 10)
+  }
+  const pronRows = () => {
+    const rows = [ui.settingsRow(
+      {
+        id: "pron", title: tr("settings.pron"),
+        description: tr("settings.pron.desc") + (pron.builtin ? " " + tr("settings.pron.builtin") + " " + pron.builtin + " " + tr("settings.pron.terms") : ""),
+      },
+      ui.row({ gap: 8 }, [
+        ui.field({ editor: wordEditor, size: "small", w: 110, placeholder: tr("settings.pron.word"), disabled: !st.online }),
+        ui.field({ editor: sayEditor, size: "small", w: 140, placeholder: tr("settings.pron.say"), disabled: !st.online, onSubmit: () => { addPron() } }),
+        ui.button({ text: tr("settings.pron.add"), size: "small", disabled: !st.online, onPress: () => { addPron() } }),
+        ui.button({ text: tr("settings.pron.hear"), size: "small", disabled: !st.online, onPress: () => { hear(sayEditor.Text().trim()) } }),
+      ])
+    )]
+    for (const w of Object.keys(pron.user).sort()) {
+      rows.push(ui.settingsRow(
+        { id: "pron-" + w, title: w, description: "→ " + pron.user[w] },
+        ui.row({ gap: 8 }, [
+          ui.button({ text: tr("settings.pron.hear"), size: "small", disabled: !st.online, onPress: () => { hear(w) } }),
+          ui.button({ text: tr("settings.pron.remove"), size: "small", disabled: !st.online, onPress: () => { changePron({ remove: [w] }) } }),
+        ])
+      ))
+    }
+    return rows
   }
 
   // ---- plugin updates: look for a newer release on GitHub; install it only after the user presses the button
@@ -569,6 +664,7 @@ module.exports = plugin.defineWindow((ctx) => {
       page: "general",
       entries: [
         { id: "voice", title: tr("settings.voice"), description: tr("settings.voice.desc"), keywords: tr("settings.voice.keywords") },
+        { id: "pron", title: tr("settings.pron"), description: tr("settings.pron.desc"), keywords: "pronunciation pronúncia pronunciación words palavras dictionary dicionário keywords" },
         { id: "update", title: tr("settings.update"), description: tr("settings.update.desc"), keywords: "update upgrade version release github atualizar versão actualizar" },
       ],
       // same look as the app's own sections: a heading, then a card of rows
@@ -603,6 +699,7 @@ module.exports = plugin.defineWindow((ctx) => {
               ui.button({ text: tr("settings.apply"), size: "small", disabled: !!serviceBusy, loading: serviceBusy === "port", onPress: () => { applyPort(portEditor.Text()) } }),
             ])
           ),
+        ].concat(pronRows(), [
           ui.settingsRow(
             {
               id: "update", title: tr("settings.update"),
@@ -610,7 +707,7 @@ module.exports = plugin.defineWindow((ctx) => {
             },
             ui.row({ gap: 8 }, updateButtons())
           ),
-        ]),
+        ])),
       ]),
     })
     contributions.push(settingsContribution)
@@ -623,7 +720,8 @@ module.exports = plugin.defineWindow((ctx) => {
     if (disposed) return
     try {
       await refreshState()
-      if (st.online) { await loadVoices(); await speakNewResponse() }
+      if (!st.online) pronLoaded = false
+      if (st.online) { await loadVoices(); await loadPron(); await speakNewResponse() }
     } catch (e) {}
     if (!disposed) pollHandle = task.delay(st.autoSpeak || st.recording || st.speaking ? 1.0 : 3.0, loop)
   }

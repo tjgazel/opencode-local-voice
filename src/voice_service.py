@@ -58,7 +58,7 @@ _cfg_lock = threading.Lock()
 def load_cfg():
     cfg = dict(DEFAULTS)
     try:
-        with open(CONFIG_PATH, encoding="utf-8") as f:
+        with open(CONFIG_PATH, encoding="utf-8-sig") as f:   # utf-8-sig: Notepad on Windows may add a BOM
             cfg.update(json.load(f))
     except FileNotFoundError:
         pass
@@ -415,7 +415,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self._state())
         if self.path == "/voices":
             return self._send(200, {"ok": True, "current": CFG["voice"], "voices": list_voices()})
+        if self.path == "/pronunciations":
+            return self._send(200, self._pronunciations())
         self._send(404, {"ok": False, "error": "not found"})
+
+    def _pronunciations(self):
+        user = CFG.get("pronunciations")
+        return {"ok": True, "user": user if isinstance(user, dict) else {},
+                "builtin_count": len(PRONUNCIATIONS_PT), "builtin_applies": str(CFG["language"])[:2].lower() == "pt"}
 
     def do_POST(self):
         try:
@@ -435,6 +442,21 @@ class Handler(BaseHTTPRequestHandler):
                     CFG["hotkey"] = {**CFG.get("hotkey", {}), **b["hotkey"]}
                 save_cfg(CFG)
                 return self._send(200, self._state())
+            if p == "/pronunciations":
+                # {"set": {"word": "how to say it"}, "remove": ["word"]}: your own respellings, applied at once
+                user = dict(CFG.get("pronunciations") if isinstance(CFG.get("pronunciations"), dict) else {})
+                for k, v in (b.get("set") or {}).items():
+                    k, v = str(k).strip().lower(), str(v).strip()
+                    if not k or not v or len(k) > 60 or len(v) > 100:
+                        return self._send(400, {"ok": False, "error": "a word and how to say it are required"})
+                    user[k] = v
+                for k in (b.get("remove") or []):
+                    user.pop(str(k).strip().lower(), None)
+                if len(user) > 500:
+                    return self._send(400, {"ok": False, "error": "too many entries"})
+                CFG["pronunciations"] = user
+                save_cfg(CFG)
+                return self._send(200, self._pronunciations())
             if p == "/speak":
                 n = SPEAKER.speak(str(b.get("text", "")))
                 return self._send(200, {"ok": True, "chars": n})

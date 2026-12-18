@@ -128,6 +128,38 @@ def _installer(src):
     return cmd, script, flags
 
 
+def _service_port():
+    try:
+        with open(os.path.join(BASE, "voice_config.json"), encoding="utf-8-sig") as f:
+            return int(json.load(f).get("port") or 38217)
+    except Exception:
+        return 38217
+
+
+def _service_running():
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{_service_port()}/health", timeout=2) as r:
+            return json.loads(r.read().decode("utf-8")).get("ok") is True
+    except Exception:
+        return False
+
+
+def _start_service():
+    """The installer stops the voice service so the new code takes over; bring it back if it was running."""
+    exe = sys.executable
+    if sys.platform == "win32":
+        exe = os.path.join(os.path.dirname(exe), "python.exe")   # a console python, so the output can be discarded
+        flags = 0x08000000                                       # CREATE_NO_WINDOW
+    else:
+        flags = 0
+    try:
+        r = subprocess.run([exe, os.path.join(BASE, "voice_ctl.py"), "start"], cwd=BASE, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags, timeout=90)
+        log(f"apply: service restarted (exit {r.returncode})")
+    except Exception as e:
+        log(f"apply: could not restart the service: {e}")
+
+
 def cmd_apply(tag=None):
     cur = installed_version()
     try:
@@ -145,6 +177,7 @@ def cmd_apply(tag=None):
         log(f"apply: nothing newer than {cur} (asked for {tag})")
         return 2
     tmp = tempfile.mkdtemp(prefix="local-voice-update-")
+    was_running = _service_running()
     try:
         log(f"apply: {cur} -> {tag}")
         zpath = os.path.join(tmp, "release.zip")
@@ -160,6 +193,8 @@ def cmd_apply(tag=None):
             log(f"apply: the installer failed with code {r.returncode}")
             return 4
         log(f"apply: updated to {installed_version()}")
+        if was_running:
+            _start_service()
         return 0
     except (urllib.error.URLError, OSError) as e:
         log(f"apply: download failed: {e}")

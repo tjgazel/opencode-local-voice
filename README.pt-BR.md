@@ -140,7 +140,7 @@ Arquivo `voice_config.json` na pasta de instalação, ou seja, `%USERPROFILE%\.c
 }
 ```
 
-- `pronunciations`: suas próprias grafias para palavras que a voz lê mal, ex.: `{"kubernetes": "cubernétis"}`. Palavras inteiras, sem diferenciar maiúsculas; as suas valem mais que a lista embutida e funcionam em qualquer idioma.
+- `pronunciations`: suas próprias grafias para palavras que a voz lê mal, ex.: `{"kubernetes": "cubernétis"}`. O jeito fácil é em **Configurações → Preferências → Voz local → Pronúncia**: digite a palavra, digite como ela deve soar (escreva do jeito que se fala), clique em **Adicionar** e use **Ouvir** para conferir. Vale na hora, sem reiniciar; as palavras que você adiciona aparecem numa lista com **Ouvir** e **Remover**. As suas palavras ganham da lista pronta (cerca de 40 termos técnicos em inglês para a voz em português). Palavras inteiras, sem diferenciar maiúsculas; as suas valem mais que a lista embutida e funcionam em qualquer idioma.
   Com voz em português, termos técnicos comuns em inglês (deploy, commit, push, branch, GitHub, API...) já têm uma grafia embutida; são aproximações feitas de ouvido, então corrija as que soarem estranhas.
 
 - `language` / `voice`: idioma e voz do Kokoro. Português do Brasil: `pt-br` com `pf_dora`, `pm_alex` ou `pm_santa`.

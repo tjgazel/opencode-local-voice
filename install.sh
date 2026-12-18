@@ -129,7 +129,11 @@ if [ "$MODELS" = 1 ]; then
   "$VPY" -c "import sys; from faster_whisper import WhisperModel; WhisperModel(sys.argv[1], device='cpu', compute_type='int8'); print('ok')" "$WM" \
     || warn "Could not download Whisper now; it will try again on first use."
 else
-  warn "Models not downloaded (--skip-models). Put kokoro-v1.0.onnx and voices-v1.0.bin in $INSTALL_DIR before using it."
+  if [ -f "$INSTALL_DIR/kokoro-v1.0.onnx" ] && [ -f "$INSTALL_DIR/voices-v1.0.bin" ]; then
+    say "Models already in place (skipped the download)"
+  else
+    warn "Models not downloaded (--skip-models). Put kokoro-v1.0.onnx and voices-v1.0.bin in $INSTALL_DIR before using it."
+  fi
 fi
 
 # ---- 6b. Voice choices

@@ -103,7 +103,9 @@ if (-not $SkipModels) {
     & $vpy -c "import sys; from faster_whisper import WhisperModel; WhisperModel(sys.argv[1], device='cpu', compute_type='int8'); print('ok')" $wm
     if ($LASTEXITCODE -ne 0) { Warn "Could not download Whisper now; it will try again on first use." }
 } else {
-    Warn "Models not downloaded (-SkipModels). Put kokoro-v1.0.onnx and voices-v1.0.bin in $InstallDir before using it."
+    $missing = @("kokoro-v1.0.onnx", "voices-v1.0.bin") | Where-Object { -not (Test-Path (Join-Path $InstallDir $_)) }
+    if ($missing) { Warn "Models not downloaded (-SkipModels). Put $($missing -join ' and ') in $InstallDir before using it." }
+    else { Say "Models already in place (skipped the download)" }
 }
 
 # ---- 4b. Voice choices

@@ -142,7 +142,7 @@ File `local-voice\voice_config.json` in the install folder, i.e. `%USERPROFILE%\
 }
 ```
 
-- `pronunciations`: your own respellings for words the voice reads badly, e.g. `{"kubernetes": "cubernétis"}`. Whole words, case-insensitive; yours win over the built-in list and work in every language.
+- `pronunciations`: your own respellings for words the voice reads badly, e.g. `{"kubernetes": "cubernétis"}`. The easy way is **Settings → Preferences → Local Voice → Pronunciation**: type the word, type how it should sound (spell it the way it is spoken), press **Add**, and use **Hear** to check it. It applies at once, no restart; the words you add show up in a list with **Hear** and **Remove**. Your words win over the built-in list (about 40 English tech terms for the Portuguese voice). Whole words, case-insensitive; yours win over the built-in list and work in every language.
   With a Portuguese voice, common English tech terms (deploy, commit, push, branch, GitHub, API...) already have a built-in respelling; these are approximations by ear, so fix any that sound off.
 
 - `language` / `voice`: Kokoro language and voice. Brazilian Portuguese: `pt-br` with `pf_dora`, `pm_alex` or `pm_santa`.
