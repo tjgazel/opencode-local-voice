@@ -175,6 +175,25 @@ O log é o `voice.log` na pasta de instalação.
 
 **Pelo OpenCode:** em **Configurações → Preferências → Voz local**, a linha **Versão do plugin** mostra a versão instalada. Clique em **Verificar atualizações**; se houver uma versão mais nova, aparece o botão **Atualizar para X**, e nada é instalado até você clicar nele. Ele baixa essa versão (release) deste repositório no GitHub (só tags no formato `vX.Y.Z`), roda o instalador dela sobre a sua pasta de instalação (configurações e modelos são mantidos) e registra o que fez em `update.log`. Depois, feche e abra o OpenCode. Nada é verificado em segundo plano: o GitHub só é consultado quando você clica no botão.
 
+**Pelo terminal (sem precisar do Desktop, por exemplo com a CLI do OpenCode):** o atualizador é um script simples na sua pasta de instalação (`~/.config/opencode/local-voice`). Ele faz o mesmo que o botão. Rode-o com o Python do ambiente virtual dessa pasta:
+
+```powershell
+# Windows
+$py = "$env:USERPROFILE\.config\opencode\local-voice\.venv\Scripts\python.exe"
+$up = "$env:USERPROFILE\.config\opencode\local-voice\voice_update.py"
+& $py $up check      # só consulta o GitHub; mostra {"current": ..., "latest": ..., "newer": true|false}
+& $py $up apply      # instala a versão mais recente (ou: apply v0.1.2 para uma específica)
+```
+
+```bash
+# Linux / macOS
+cd ~/.config/opencode/local-voice
+.venv/bin/python voice_update.py check
+.venv/bin/python voice_update.py apply
+```
+
+O `check` termina com código `10` quando há versão mais nova (`0` quando você já está em dia), então serve em scripts. O `apply` mantém as configurações e os modelos, religa o serviço de voz se ele estava rodando e registra tudo em `update.log`. Depois, feche e abra o OpenCode.
+
 **À mão:** baixe a versão mais nova e rode o instalador de novo. Ele mantém o seu `voice_config.json` e os modelos já baixados, para o serviço em execução para o código novo valer, e faz backup do `opencode.json` antes de registrar outra vez:
 
 ```powershell

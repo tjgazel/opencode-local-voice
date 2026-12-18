@@ -186,6 +186,25 @@ Pull requests are welcome.
 
 **From OpenCode:** in **Settings → Preferences → Local Voice**, the **Plugin version** row shows the installed version. Press **Check for updates**; if a newer release exists, a **Update to X** button appears, and nothing is installed until you press it. It downloads that release from this repository on GitHub (only tags named `vX.Y.Z`), runs its installer over your install folder (settings and models are kept) and writes what it did to `update.log`. Then quit and reopen OpenCode. Nothing is checked in the background: GitHub is only contacted when you press the button.
 
+**From the terminal (no Desktop needed, e.g. with the OpenCode CLI):** the updater is a plain script in your install folder (`~/.config/opencode/local-voice`). It does the same thing as the button. Run it with the Python of that folder's virtual environment:
+
+```powershell
+# Windows
+$py = "$env:USERPROFILE\.config\opencode\local-voice\.venv\Scripts\python.exe"
+$up = "$env:USERPROFILE\.config\opencode\local-voice\voice_update.py"
+& $py $up check      # only asks GitHub; prints {"current": ..., "latest": ..., "newer": true|false}
+& $py $up apply      # installs the latest release (or: apply v0.1.2 for a specific one)
+```
+
+```bash
+# Linux / macOS
+cd ~/.config/opencode/local-voice
+.venv/bin/python voice_update.py check
+.venv/bin/python voice_update.py apply
+```
+
+`check` exits with `10` when a newer release exists (`0` when you are up to date), so it works in scripts. `apply` keeps your settings and models, restarts the voice service if it was running, and logs to `update.log`. Then quit and reopen OpenCode.
+
 **By hand:** pull the latest version and run the installer again. It keeps your `voice_config.json` and the downloaded models, stops the running service so the new code takes over, and backs up `opencode.json` before registering again:
 
 ```powershell
