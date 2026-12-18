@@ -31,7 +31,7 @@ The **Talk** and **Voice** buttons sit above the message box:
 
 Under **Settings → Preferences**, the **Local Voice** section at the bottom of the page has the voice select, the **Start / Stop / Restart** buttons for the voice service, the **Port** field and the **Plugin version** row with the update check:
 
-![The Local Voice section in Preferences: voice, service buttons, port and plugin version](docs/images/settings-voice.png)
+![The Local Voice section in Preferences: voice, service buttons, port, pronunciation and plugin version](docs/images/settings-voice.png)
 
 ## Requirements
 
