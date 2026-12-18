@@ -1,5 +1,7 @@
 # opencode-local-voice
 
+![Os botões Talk e Voice acima da caixa de mensagem](docs/images/social-post.png)
+
 **English** · [Português (Brasil)](README.pt-BR.md)
 
 Hands-free **voice conversation for OpenCode Desktop**, running **100% locally on the CPU**:
@@ -27,7 +29,7 @@ work with the CLI. The **buttons** and the **automatic reading of replies** are 
 
 The **Talk** and **Voice** buttons sit above the message box:
 
-![The Talk and Voice buttons above the message box](docs/images/composer-buttons.png)
+![The Talk and Voice buttons above the message box](docs/images/composer-full.png)
 
 Under **Settings → Preferences**, the **Local Voice** section at the bottom of the page has the voice select, the **Start / Stop / Restart** buttons for the voice service, the **Port** field and the **Plugin version** row with the update check:
 

@@ -1,5 +1,7 @@
 # opencode-local-voice
 
+![Os botões Talk e Voice acima da caixa de mensagem](docs/images/social-post-pt-BR.png)
+
 [English](README.md) · **Português (Brasil)**
 
 Conversa por voz com o **OpenCode Desktop**, **100% local e na CPU**: não usa a placa de vídeo e nada do áudio sai do seu computador.
@@ -26,7 +28,7 @@ funcionam com o CLI. Os **botões** e a **leitura automática das respostas** fa
 
 Os botões **Falar** e **Voz** ficam acima da caixa de mensagem (na imagem, com o OpenCode em inglês: **Talk** e **Voice**):
 
-![Os botões Talk e Voice acima da caixa de mensagem](docs/images/composer-buttons.png)
+![Os botões Talk e Voice acima da caixa de mensagem](docs/images/composer-full.png)
 
 Em **Configurações → Preferências**, a seção **Voz local** no fim da página tem o seletor de voz, os botões **Iniciar / Parar / Reiniciar** do serviço de voz, o campo **Porta** e a linha **Versão do plugin** com a verificação de atualizações (na imagem, em inglês):
 
