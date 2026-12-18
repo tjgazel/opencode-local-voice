@@ -53,6 +53,14 @@ if [ -x "$VPY" ] && [ -f "$INSTALL_DIR/opencode_config.py" ]; then
   "$VPY" "$INSTALL_DIR/opencode_config.py" remove "$CONFIG_PATH" "$INSTALL_DIR" || true
 fi
 
+# the /voice command for the OpenCode terminal: only the file install.sh wrote (it carries a marker line)
+CLI_DIR="$(dirname "$CONFIG_PATH")/plugins/local-voice"
+if [ -f "$CLI_DIR/tui.ts" ] && grep -qF "local-voice-cli-plugin" "$CLI_DIR/tui.ts"; then
+  rm -f "$CLI_DIR/tui.ts"
+  rmdir "$CLI_DIR" 2>/dev/null || true
+  say "Removed the /voice command for the OpenCode terminal"
+fi
+
 # the `voice` command: our link in ~/.local/bin and the marked PATH line install.sh may have added to the shell file
 BIN="$HOME/.local/bin"
 if [ -L "$BIN/voice" ] && [ "$(readlink "$BIN/voice")" = "$INSTALL_DIR/voice" ]; then

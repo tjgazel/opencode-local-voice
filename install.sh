@@ -102,6 +102,7 @@ cp "$REPO/tools/opencode_config.py" "$REPO/tools/render_plugin.py" "$INSTALL_DIR
 cp "$REPO/tools/voice" "$INSTALL_DIR/voice" && chmod +x "$INSTALL_DIR/voice"
 cp "$REPO/plugin/package.json" "$INSTALL_DIR/plugin/"
 cp "$REPO/plugin/gui/plugin.toml" "$REPO/plugin/gui/init.template.js" "$INSTALL_DIR/plugin/gui/"
+cp "$REPO/plugin/tui.template.ts" "$INSTALL_DIR/plugin/"
 cp "$REPO"/plugin/gui/icons/* "$INSTALL_DIR/plugin/gui/icons/"
 
 # ---- 4. Python environment and packages
@@ -116,6 +117,14 @@ say "Installing packages (kokoro-onnx, faster-whisper, sounddevice...)"
 
 # ---- 5. Render the plugin for this machine
 "$VPY" "$INSTALL_DIR/render_plugin.py" "$INSTALL_DIR/plugin/gui/init.template.js" "$INSTALL_DIR/plugin/gui/init.js" "$INSTALL_DIR"
+
+# The /voice slash command for the OpenCode terminal UI (the CLI): a plugin OpenCode finds in its plugins folder.
+# Put there when registering, and refreshed on an update (which runs with --no-register) when it is already there.
+CLI_PLUGIN="$(dirname "$CONFIG_PATH")/plugins/local-voice/tui.ts"
+if [ "$REGISTER" = 1 ] || [ -f "$CLI_PLUGIN" ]; then
+  "$VPY" "$INSTALL_DIR/render_plugin.py" "$INSTALL_DIR/plugin/tui.template.ts" "$CLI_PLUGIN" "$INSTALL_DIR" \
+    || warn "Could not install the /voice command for the OpenCode terminal (CLI)."
+fi
 
 # ---- 6. Models
 if [ "$MODELS" = 1 ]; then

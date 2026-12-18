@@ -76,6 +76,7 @@ Copy-Item (Join-Path $Repo "plugin\gui\plugin.toml") (Join-Path $pluginDst "gui"
 Copy-Item (Join-Path $Repo "plugin\gui\icons\*") (Join-Path $pluginDst "gui\icons") -Force
 Copy-Item (Join-Path $Repo "tools\render_plugin.py") $InstallDir -Force
 Copy-Item (Join-Path $Repo "plugin\gui\init.template.js") (Join-Path $pluginDst "gui") -Force
+Copy-Item (Join-Path $Repo "plugin\tui.template.ts") $pluginDst -Force
 
 # ---- 3. Python environment and packages
 $venv = Join-Path $InstallDir ".venv"
@@ -92,6 +93,14 @@ if ($LASTEXITCODE -ne 0) { throw "Could not install the Python packages." }
 # ---- 3b. Render the plugin for this machine
 & $vpy (Join-Path $InstallDir "render_plugin.py") (Join-Path $pluginDst "gui\init.template.js") (Join-Path $pluginDst "gui\init.js") $InstallDir
 if ($LASTEXITCODE -ne 0) { throw "Could not render the plugin." }
+
+# The /voice slash command for the OpenCode terminal UI (the CLI): a plugin OpenCode finds in its plugins folder.
+# Put there when registering, and refreshed on an update (which runs with -NoRegister) when it is already there.
+$cliPlugin = Join-Path (Split-Path -Parent $ConfigPath) "plugins\local-voice\tui.ts"
+if ((-not $NoRegister) -or (Test-Path $cliPlugin)) {
+    & $vpy (Join-Path $InstallDir "render_plugin.py") (Join-Path $pluginDst "tui.template.ts") $cliPlugin $InstallDir
+    if ($LASTEXITCODE -ne 0) { Warn "Could not install the /voice command for the OpenCode terminal (CLI)." }
+}
 
 # ---- 4. Models
 if (-not $SkipModels) {

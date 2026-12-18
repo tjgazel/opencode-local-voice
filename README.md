@@ -206,6 +206,25 @@ Every command prints one line of JSON and exits with `0` when it worked. Voice i
 
 To keep the MCP server out of a session without uninstalling anything, set `"disabled": true` on the `voice` entry under `mcp.servers` in `opencode.json` and restart OpenCode (or turn it off for now with Space in the `/mcps` dialog). The settings buttons and the service keep working; `voice server stop` ends the service.
 
+## Slash commands in the OpenCode terminal (CLI)
+
+The Desktop has a settings page; the terminal UI (the `opencode` CLI) does not. So the installer also adds a small plugin that gives the CLI the same controls as a `/voice` slash command, typed right inside OpenCode. It runs the [`voice` command](#command-line) for you and shows the answer as a notification, without sending anything to the model (so it costs no tokens).
+
+| Type this | What it does |
+|---|---|
+| `/voice status` (or just `/voice`) | Service running or not, port, spoken replies, voice, version |
+| `/voice server start` / `stop` / `restart` | The voice service |
+| `/voice server port 38300` | Change the service port |
+| `/voice replies on` / `off` | Spoken replies on or off |
+| `/voice silence` | Stop speaking right now (replies stay on) |
+| `/voice voice list` / `/voice voice set pm_alex` | Show / switch the voice |
+| `/voice pronunciation list` | Your own pronunciations |
+| `/voice pronunciation add deploy diplói` | Add one (use "double quotes" around a phrase); `remove <word>` takes it out, `hear <text>` says a text out loud |
+| `/voice plugin check` / `update` | Look for a newer release / install it |
+| `/voice help` | The list above |
+
+The same actions are in the command palette (**Local Voice** group). The plugin lives in `~/.config/opencode/plugins/local-voice/` and is refreshed by `voice plugin update`; the uninstaller removes it. It needs [Bun](https://bun.sh), which the OpenCode CLI uses to run TypeScript plugins (see the OpenCode plugin docs if `/voice` does not show up). Quit and reopen the CLI after installing.
+
 ## Updating
 
 **From OpenCode:** in **Settings → Preferences → Local Voice**, the **Plugin version** row shows the installed version. Press **Check for updates**; if a newer release exists, a **Update to X** button appears, and nothing is installed until you press it. It downloads that release from this repository on GitHub (only tags named `vX.Y.Z`), runs its installer over your install folder (settings and models are kept) and writes what it did to `update.log`. Then quit and reopen OpenCode. Nothing is checked in the background: GitHub is only contacted when you press the button.

@@ -6,6 +6,10 @@ Run it through the `voice` shortcut in this folder (or `python voice_ctl.py ...`
   voice server start|stop|restart   the voice service (server status = status)
   voice server port <port>          change the service port (1024-65535)
   voice replies on|off              spoken replies (the same switch as the Voice button); `voice replies` shows it
+  voice silence                     stop speaking right now (the Stop button); the replies switch stays as it is
+  voice pronunciation list          your own pronunciations (the Pronunciation row in Settings)
+  voice pronunciation add <word> <how it sounds>    e.g. voice pronunciation add deploy diplói
+  voice pronunciation remove <word> | hear <text>
   voice voice                       the current voice
   voice voice list                  the voice ids
   voice voice set <id>              switch voice (the service must be running)
@@ -213,6 +217,17 @@ def replies(value):
     return {"ok": True, "replies": value, "running": False, "note": "saved; it applies when the service starts"}
 
 
+def silence():
+    """Stop speaking right now (the Stop button); it does not change the spoken-replies switch."""
+    if not mine():
+        return {"ok": True, "silenced": False, "running": False}
+    try:
+        call("/stop", {}, timeout=5)
+    except Exception as e:
+        return {"ok": False, "error": f"the service did not answer: {e}"}
+    return {"ok": True, "silenced": True}
+
+
 def voices():
     if not mine():
         return {"ok": False, "error": "the service is not running; start it first (voice_ctl.py start)"}
@@ -240,6 +255,36 @@ def voice(name=None):
     return {"ok": True, "voice": name}
 
 
+def pronunciation(args):
+    """Your own respellings (Settings > Local Voice > Pronunciation): list | add <word> <how to say it> | remove <word> | hear <text>."""
+    sub = args[0].lower() if args else "list"
+    rest = args[1:]
+    if not mine():
+        return {"ok": False, "error": "the service is not running; start it first (voice server start)"}
+    try:
+        if sub == "list":
+            r = call("/pronunciations", timeout=5)
+            return {"ok": True, "user": r.get("user", {}), "builtin": r.get("builtin_count", 0)}
+        if sub == "add":
+            if len(rest) < 2:
+                return {"ok": False, "error": "usage: pronunciation add <word> <how it should sound>"}
+            r = call("/pronunciations", {"set": {rest[0]: " ".join(rest[1:])}}, timeout=10)
+            return {"ok": True, "user": r.get("user", {})}
+        if sub in ("remove", "rm", "delete"):
+            if not rest:
+                return {"ok": False, "error": "usage: pronunciation remove <word>"}
+            r = call("/pronunciations", {"remove": [" ".join(rest)]}, timeout=10)
+            return {"ok": True, "user": r.get("user", {})}
+        if sub == "hear":
+            if not rest:
+                return {"ok": False, "error": "usage: pronunciation hear <text to say>"}
+            call("/speak", {"text": " ".join(rest)}, timeout=10)
+            return {"ok": True, "spoken": " ".join(rest)}
+    except Exception as e:
+        return {"ok": False, "error": f"the service did not answer or refused: {e}"}
+    return {"ok": False, "error": "usage: pronunciation list | add <word> <how it sounds> | remove <word> | hear <text>"}
+
+
 def update(args):
     """Plugin updates: runs voice_update.py (check | apply [tag]) and passes its output and exit code through."""
     if not args or args[0] not in ("check", "apply"):
@@ -248,7 +293,8 @@ def update(args):
     return subprocess.run([sys.executable, os.path.join(BASE, "voice_update.py")] + args).returncode
 
 
-USAGE = ("usage: voice status | voice server start|stop|restart|port <n> | voice replies on|off | "
+USAGE = ("usage: voice status | voice server start|stop|restart|port <n> | voice replies on|off | voice silence | "
+         "voice pronunciation list|add <word> <how>|remove <word>|hear <text> | "
          "voice voice [list|set <id>] | voice plugin check|update [vX.Y.Z]")
 
 
@@ -299,6 +345,10 @@ def main():
         out = voice(argv[1] if len(argv) > 1 else None)
     elif cmd == "voices":
         out = voices()
+    elif cmd in ("silence", "hush"):
+        out = silence()
+    elif cmd in ("pronunciation", "pron"):
+        out = pronunciation(argv[1:])
     elif cmd == "set-port" and len(argv) > 1:
         out = set_port(argv[1])
     else:

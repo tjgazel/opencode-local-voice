@@ -44,6 +44,15 @@ if ((Test-Path $vpy) -and (Test-Path $cfgTool)) {
     & $vpy $cfgTool remove $ConfigPath $InstallDir
 }
 
+# the /voice command for the OpenCode terminal: only the file this installer wrote (it carries a marker line)
+$cliDir = Join-Path (Split-Path -Parent $ConfigPath) "plugins\local-voice"
+$cliFile = Join-Path $cliDir "tui.ts"
+if ((Test-Path $cliFile) -and (Select-String -Path $cliFile -Pattern "local-voice-cli-plugin" -Quiet)) {
+    Remove-Item $cliFile -Force
+    if (-not (Get-ChildItem $cliDir -Force)) { Remove-Item $cliDir -Force }
+    Say "Removed the /voice command for the OpenCode terminal"
+}
+
 # take the install folder out of the user PATH (it was added by install.ps1)
 try {
     . (Join-Path $PSScriptRoot "tools\userpath.ps1")
