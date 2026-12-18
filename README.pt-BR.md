@@ -19,7 +19,7 @@ Reconhecimento: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (mod
 
 ## Funciona no CLI do OpenCode?
 
-Em parte. O **servidor MCP** (`speak` / `listen`, para o agente conversar por voz) e o **atalho de segurar para falar** (cola onde estiver o foco, inclusive no terminal)
+Em parte. O **servidor MCP** (`speak` / `listen`, para o agente conversar por voz), o **atalho de segurar para falar** (cola onde estiver o foco, inclusive no terminal) e os **comandos de barra `/voice`** (serviço, respostas por voz, voz, pronúncias, atualização: veja [abaixo](#comandos-de-barra-no-terminal-do-opencode-cli))
 funcionam com o CLI. Os **botões** e a **leitura automática das respostas** fazem parte do plugin do Desktop, então exigem o OpenCode Desktop.
 
 ## Como fica
@@ -65,7 +65,7 @@ Depois: feche e reabra o OpenCode Desktop e, em **Settings → Extensions → Pl
 aprove **Local Voice** (ele pede `process`, para iniciar o serviço local, e `network`, para falar com `127.0.0.1`).
 
 Se o seu `opencode.json` tiver comentários (JSONC), o instalador não o altera e mostra o trecho para colar à mão.
-Opções: `-InstallDir`, `-ConfigPath`, `-NoRegister`, `-SkipModels`, `-NoPath` (não coloca o comando `voice` no seu `PATH`).
+Opções: `-InstallDir`, `-ConfigPath`, `-NoRegister`, `-SkipModels`.
 
 ## Uso
 
@@ -167,37 +167,13 @@ O log é o `voice.log` na pasta de instalação.
 - **Atalho não grava**: veja o `voice.log` (cada etapa do atalho é registrada). Apps abertos como administrador podem bloquear o atalho global.
 - **Microfone errado**: ajuste `input_device` no `voice_config.json`.
 - **Voz travada ou muda**: abra **Configurações → Preferências → Voz local** e clique em **Reiniciar**. Se o serviço travar e não responder, o Reiniciar encerra o processo e o inicia de novo.
-  O mesmo pelo terminal: `voice server restart` (também `start`, `stop`), veja [Linha de comando](#linha-de-comando).
+  O mesmo no terminal do OpenCode (CLI): `/voice server restart` (também `start`, `stop`), veja [Comandos de barra](#comandos-de-barra-no-terminal-do-opencode-cli).
 - **Porta ocupada**: o serviço escuta na 38217 por padrão. Se outro programa usar essa porta, digite outra (1024 a 65535) em **Configurações → Preferências → Voz local → Porta** e clique em **Aplicar**.
   O serviço reinicia na porta nova; ela fica salva como `"port"` no `voice_config.json`, e o MCP e o plugin acompanham.
 
-## Linha de comando
-
-Tudo o que a tela de configurações faz também dá para fazer num terminal, então funciona com a CLI do OpenCode. Todo comando começa com `voice`. O instalador o coloca no seu `PATH` (no `PATH` do usuário no Windows, sem precisar de administrador; um link em `~/.local/bin` no Linux e no macOS, mais uma linha marcada no `~/.bashrc` ou `~/.zshrc` se essa pasta ainda não estava no `PATH`). Então, num **terminal novo** (PowerShell, cmd ou Git Bash), de qualquer pasta:
-
-```powershell
-voice status
-```
-
-Se você instalou com `-NoPath` / `--no-path`, ou instalou antes de isso existir e ainda não atualizou, rode a partir da pasta de instalação (`~/.config/opencode/local-voice`): `.\voice status` no Windows, `./voice status` no Linux e no macOS. O desinstalador tira a entrada do `PATH` de novo.
-
-| Comando | O que faz |
-|---|---|
-| `voice status` | Um resumo: rodando ou não, porta, respostas por voz, voz, versão do plugin |
-| `voice server start` / `stop` / `restart` | O serviço de voz |
-| `voice server port 38300` | Troca a porta do serviço (1024 a 65535) |
-| `voice replies on` / `off` | Respostas por voz (o mesmo interruptor do botão **Voz**); `voice replies` mostra o estado |
-| `voice voice` / `voice voice list` | A voz atual / os ids das vozes |
-| `voice voice set pm_alex` | Troca a voz (o serviço precisa estar rodando) |
-| `voice plugin check` / `update` | Procura uma versão nova / instala, veja [Atualizar](#atualizar) |
-
-Todo comando imprime uma linha de JSON e termina com `0` quando deu certo. Para falar não existe comando: segure a tecla Alt direita (Option direita no macOS).
-
-Para deixar o servidor MCP fora das sessões sem desinstalar nada, ponha `"disabled": true` na entrada `voice` de `mcp.servers` no `opencode.json` e reinicie o OpenCode (ou desligue por enquanto com a barra de espaço no diálogo `/mcps`). Os botões das configurações e o serviço continuam funcionando; `voice server stop` encerra o serviço.
-
 ## Comandos de barra no terminal do OpenCode (CLI)
 
-O Desktop tem uma tela de configurações; a interface de terminal (a CLI `opencode`) não tem. Por isso o instalador também coloca um pequeno plugin que dá à CLI os mesmos controles, como o comando de barra `/voice`, digitado dentro do próprio OpenCode. Ele roda o [comando `voice`](#linha-de-comando) por você e mostra a resposta numa notificação, sem mandar nada para o modelo (então não gasta tokens).
+O Desktop tem uma tela de configurações; a interface de terminal (a CLI `opencode`) não tem. Por isso o instalador também coloca um pequeno plugin que dá à CLI os mesmos controles, como o comando de barra `/voice`, digitado dentro do próprio OpenCode. Nada é adicionado ao seu `PATH` e não há o que configurar. Ele mostra a resposta numa notificação, sem mandar nada para o modelo (então não gasta tokens).
 
 | Digite | O que faz |
 |---|---|
@@ -214,20 +190,15 @@ O Desktop tem uma tela de configurações; a interface de terminal (a CLI `openc
 
 ![A resposta do /voice status como notificação dentro da CLI do OpenCode](docs/images/cli-voice-command.png)
 
-As mesmas ações estão na paleta de comandos (grupo **Voz local**). O plugin fica em `~/.config/opencode/plugins/local-voice/` e é atualizado pelo `voice plugin update`; o desinstalador o remove. Ele precisa do [Bun](https://bun.sh), que a CLI do OpenCode usa para rodar plugins em TypeScript (veja a documentação de plugins do OpenCode se o `/voice` não aparecer). Feche e abra a CLI depois de instalar.
+As mesmas ações estão na paleta de comandos (grupo **Voz local**). O plugin fica em `~/.config/opencode/plugins/local-voice/` e é atualizado quando você atualiza; o desinstalador o remove. Ele precisa do [Bun](https://bun.sh), que a CLI do OpenCode usa para rodar plugins em TypeScript (veja a documentação de plugins do OpenCode se o `/voice` não aparecer). Feche e abra a CLI depois de instalar.
+
+Para deixar o servidor MCP fora das sessões sem desinstalar nada, ponha `"disabled": true` na entrada `voice` de `mcp.servers` no `opencode.json` e reinicie o OpenCode (ou desligue por enquanto com a barra de espaço no diálogo `/mcps`). Os botões das configurações e o serviço continuam funcionando; `/voice server stop` encerra o serviço.
 
 ## Atualizar
 
 **Pelo OpenCode:** em **Configurações → Preferências → Voz local**, a linha **Versão do plugin** mostra a versão instalada. Clique em **Verificar atualizações**; se houver uma versão mais nova, aparece o botão **Atualizar para X**, e nada é instalado até você clicar nele. Ele baixa essa versão (release) deste repositório no GitHub (só tags no formato `vX.Y.Z`), roda o instalador dela sobre a sua pasta de instalação (configurações e modelos são mantidos) e registra o que fez em `update.log`. Depois, feche e abra o OpenCode. Nada é verificado em segundo plano: o GitHub só é consultado quando você clica no botão.
 
-**Pelo terminal (sem precisar do Desktop, por exemplo com a CLI do OpenCode):** use o [comando `voice`](#linha-de-comando) da sua pasta de instalação. Ele faz o mesmo que o botão:
-
-```powershell
-voice plugin check     # só consulta o GitHub: {"current": ..., "latest": ..., "newer": true|false}
-voice plugin update    # instala a versão mais recente (ou: voice plugin update v0.1.2)
-```
-
-O `voice plugin check` termina com código `10` quando há versão mais nova (`0` quando você já está em dia), então serve em scripts. O `voice plugin update` mantém as configurações e os modelos, religa o serviço de voz se ele estava rodando e registra tudo em `update.log`. Depois, feche e abra o OpenCode.
+**No terminal do OpenCode (CLI), sem precisar do Desktop:** digite `/voice plugin check` para ver se há versão mais nova (ele só consulta o GitHub) e `/voice plugin update` para instalar. É o mesmo que o botão: configurações e modelos são mantidos, o serviço de voz reinicia se estava rodando, e tudo é registrado em `update.log`. Depois, feche e abra o OpenCode.
 
 **À mão:** baixe a versão mais nova e rode o instalador de novo. Ele mantém o seu `voice_config.json` e os modelos já baixados, para o serviço em execução para o código novo valer, e faz backup do `opencode.json` antes de registrar outra vez:
 

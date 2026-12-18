@@ -53,7 +53,7 @@ if ((Test-Path $cliFile) -and (Select-String -Path $cliFile -Pattern "local-voic
     Say "Removed the /voice command for the OpenCode terminal"
 }
 
-# take the install folder out of the user PATH (it was added by install.ps1)
+# take the install folder out of the user PATH (version 0.1.3 added it; later versions do not touch the PATH)
 try {
     . (Join-Path $PSScriptRoot "tools\userpath.ps1")
     if ((Set-UserPathEntry -Dir $InstallDir -Action remove) -eq "removed") { Say "Removed the install folder from your user PATH" }

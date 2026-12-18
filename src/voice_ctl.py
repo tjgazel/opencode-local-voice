@@ -1,6 +1,7 @@
 """Command line for the local voice service: start/stop it, spoken replies on/off, the voice, the port, updates.
 
-Run it through the `voice` shortcut in this folder (or `python voice_ctl.py ...`). Everything starts with `voice`:
+The /voice slash command of the OpenCode terminal plugin and the Desktop settings buttons run this script; you can also run it
+by hand: `python voice_ctl.py status`, `python voice_ctl.py server restart`, ... The commands below are written as `voice ...`:
 
   voice status                      one look: running, port, spoken replies, voice, version
   voice server start|stop|restart   the voice service (server status = status)
@@ -260,7 +261,7 @@ def pronunciation(args):
     sub = args[0].lower() if args else "list"
     rest = args[1:]
     if not mine():
-        return {"ok": False, "error": "the service is not running; start it first (voice server start)"}
+        return {"ok": False, "error": "the service is not running; start it first (/voice server start)"}
     try:
         if sub == "list":
             r = call("/pronunciations", timeout=5)
