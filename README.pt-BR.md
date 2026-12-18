@@ -47,7 +47,7 @@ Em **Configurações → Preferências**, a seção **Voz local** no fim da pág
 ## Instalação
 
 ```powershell
-git clone https://github.com/<seu-usuario>/opencode-local-voice.git
+git clone https://github.com/tjgazel/opencode-local-voice.git
 cd opencode-local-voice
 .\install.ps1          # Windows (PowerShell)
 ```
