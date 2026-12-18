@@ -44,6 +44,12 @@ if ((Test-Path $vpy) -and (Test-Path $cfgTool)) {
     & $vpy $cfgTool remove $ConfigPath $InstallDir
 }
 
+# take the install folder out of the user PATH (it was added by install.ps1)
+try {
+    . (Join-Path $PSScriptRoot "tools\userpath.ps1")
+    if ((Set-UserPathEntry -Dir $InstallDir -Action remove) -eq "removed") { Say "Removed the install folder from your user PATH" }
+} catch { }
+
 Say "Deleting $InstallDir"
 Remove-Item $InstallDir -Recurse -Force
 

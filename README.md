@@ -67,7 +67,7 @@ Then restart OpenCode Desktop and approve **Local Voice** under **Settings → E
 (it asks for `process`, to start the local service, and `network`, to talk to `127.0.0.1`).
 
 If your `opencode.json` contains comments (JSONC) the installer leaves it untouched and prints the snippet to paste by hand.
-Options: `-InstallDir`, `-ConfigPath`, `-NoRegister`, `-SkipModels`.
+Options: `-InstallDir`, `-ConfigPath`, `-NoRegister`, `-SkipModels`, `-NoPath` (do not add the `voice` command to your `PATH`).
 
 ## Usage
 
@@ -184,12 +184,13 @@ Pull requests are welcome.
 
 ## Command line
 
-Everything in the settings page is also available from a terminal, so it works with the OpenCode CLI too. The install folder has a `voice` shortcut; every command starts with `voice`:
+Everything in the settings page is also available from a terminal, so it works with the OpenCode CLI too. Every command starts with `voice`. The installer puts it on your `PATH` (your user `PATH` on Windows, no administrator needed; a link in `~/.local/bin` on Linux and macOS, plus one marked line in `~/.bashrc` or `~/.zshrc` if that folder was not on the `PATH` yet), so in a **new terminal**, from any folder:
 
 ```powershell
-cd $env:USERPROFILE\.config\opencode\local-voice      # Linux / macOS: cd ~/.config/opencode/local-voice
-.\voice status                      # Linux / macOS: ./voice status
+voice status
 ```
+
+If you installed with `-NoPath` / `--no-path`, or before this existed and have not updated yet, run it from the install folder instead (`~/.config/opencode/local-voice`): `.\voice status` on Windows, `./voice status` on Linux and macOS. The uninstaller takes the `PATH` entry out again.
 
 | Command | What it does |
 |---|---|
@@ -201,7 +202,7 @@ cd $env:USERPROFILE\.config\opencode\local-voice      # Linux / macOS: cd ~/.con
 | `voice voice set pm_alex` | Switch voice (the service must be running) |
 | `voice plugin check` / `update` | Look for a newer release / install it, see [Updating](#updating) |
 
-Every command prints one line of JSON and exits with `0` when it worked. To type just `voice` from anywhere, add the install folder to your `PATH`. Voice input needs no command: hold Right Alt (Right Option on macOS) to talk.
+Every command prints one line of JSON and exits with `0` when it worked. Voice input needs no command: hold Right Alt (Right Option on macOS) to talk.
 
 To keep the MCP server out of a session without uninstalling anything, set `"disabled": true` on the `voice` entry under `mcp.servers` in `opencode.json` and restart OpenCode (or turn it off for now with Space in the `/mcps` dialog). The settings buttons and the service keep working; `voice server stop` ends the service.
 

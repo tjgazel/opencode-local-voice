@@ -10,6 +10,7 @@
 #   --voice NAME        Kokoro voice, e.g. pf_dora (default, Brazilian Portuguese), af_heart (US English), em_alex (Spanish).
 #                       The speech language follows the voice. See the voice table in the README.
 #   --whisper NAME      speech-recognition size: tiny, base, small (default), medium, large-v3
+#   --no-path           do not put the `voice` command on your PATH (it then only runs from the install folder)
 set -euo pipefail
 
 INSTALL_DIR=""
@@ -18,6 +19,7 @@ REGISTER=1
 MODELS=1
 VOICE=""
 WHISPER=""
+PATHCMD=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --voice) VOICE="$2"; shift 2 ;;
@@ -26,7 +28,8 @@ while [ $# -gt 0 ]; do
     --config) CONFIG_PATH="$2"; shift 2 ;;
     --no-register) REGISTER=0; shift ;;
     --skip-models) MODELS=0; shift ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    --no-path) PATHCMD=0; shift ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -157,10 +160,40 @@ if [ "$REGISTER" = 1 ]; then
   elif [ $rc -ne 0 ]; then die "Could not register in OpenCode."; fi
 fi
 
+# ---- 8. The `voice` command on the PATH: a link in ~/.local/bin (and, if that folder is not on the PATH yet,
+#         one marked line in your shell's startup file)
+VOICE_LINKED=0
+if [ "$PATHCMD" = 1 ]; then
+  BIN="$HOME/.local/bin"
+  mkdir -p "$BIN"
+  if [ ! -e "$BIN/voice" ] && [ ! -L "$BIN/voice" ]; then
+    ln -s "$INSTALL_DIR/voice" "$BIN/voice" && VOICE_LINKED=1
+  elif [ -L "$BIN/voice" ] && [ "$(readlink "$BIN/voice")" = "$INSTALL_DIR/voice" ]; then
+    VOICE_LINKED=1                      # ours already (a reinstall or an update)
+  else
+    warn "$BIN/voice already exists and is not ours; left alone. Use $INSTALL_DIR/voice instead."
+  fi
+  if [ "$VOICE_LINKED" = 1 ]; then
+    case ":$PATH:" in
+      *":$BIN:"*) ;;
+      *)
+        RC="$HOME/.bashrc"
+        case "${SHELL:-}" in */zsh) RC="$HOME/.zshrc" ;; esac
+        MARK="# opencode-local-voice: the voice command"
+        if ! grep -qF "$MARK" "$RC" 2>/dev/null; then
+          printf '\n%s\nexport PATH="$HOME/.local/bin:$PATH"\n' "$MARK" >> "$RC"
+          say "Added ~/.local/bin to your PATH in $RC"
+        fi ;;
+    esac
+    say "The voice command is ready: open a new terminal and type  voice status"
+  fi
+fi
+
 echo
 printf '\033[32mDone.\033[0m\n'
 echo "Next steps:"
 echo "  1. Quit and reopen OpenCode (Desktop 2.6.1 or newer)."
 echo "  2. In OpenCode Desktop: Settings > Extensions > Plugins, approve 'Local Voice' (it asks for 'process' and 'network')."
 echo "  3. Use the Talk / Voice buttons above the message box, or hold Right Alt to talk (Linux: X11 only; macOS: Right Option)."
+[ "$VOICE_LINKED" = 1 ] && echo "Command line (in a NEW terminal):  voice status   |   voice server restart   |   voice replies off"
 echo "To uninstall: ./uninstall.sh"

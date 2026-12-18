@@ -65,7 +65,7 @@ Depois: feche e reabra o OpenCode Desktop e, em **Settings → Extensions → Pl
 aprove **Local Voice** (ele pede `process`, para iniciar o serviço local, e `network`, para falar com `127.0.0.1`).
 
 Se o seu `opencode.json` tiver comentários (JSONC), o instalador não o altera e mostra o trecho para colar à mão.
-Opções: `-InstallDir`, `-ConfigPath`, `-NoRegister`, `-SkipModels`.
+Opções: `-InstallDir`, `-ConfigPath`, `-NoRegister`, `-SkipModels`, `-NoPath` (não coloca o comando `voice` no seu `PATH`).
 
 ## Uso
 
@@ -173,12 +173,13 @@ O log é o `voice.log` na pasta de instalação.
 
 ## Linha de comando
 
-Tudo o que a tela de configurações faz também dá para fazer num terminal, então funciona com a CLI do OpenCode. A pasta de instalação tem um atalho `voice`; todo comando começa com `voice`:
+Tudo o que a tela de configurações faz também dá para fazer num terminal, então funciona com a CLI do OpenCode. Todo comando começa com `voice`. O instalador o coloca no seu `PATH` (no `PATH` do usuário no Windows, sem precisar de administrador; um link em `~/.local/bin` no Linux e no macOS, mais uma linha marcada no `~/.bashrc` ou `~/.zshrc` se essa pasta ainda não estava no `PATH`). Então, num **terminal novo**, de qualquer pasta:
 
 ```powershell
-cd $env:USERPROFILE\.config\opencode\local-voice      # Linux / macOS: cd ~/.config/opencode/local-voice
-.\voice status                      # Linux / macOS: ./voice status
+voice status
 ```
+
+Se você instalou com `-NoPath` / `--no-path`, ou instalou antes de isso existir e ainda não atualizou, rode a partir da pasta de instalação (`~/.config/opencode/local-voice`): `.\voice status` no Windows, `./voice status` no Linux e no macOS. O desinstalador tira a entrada do `PATH` de novo.
 
 | Comando | O que faz |
 |---|---|
@@ -190,7 +191,7 @@ cd $env:USERPROFILE\.config\opencode\local-voice      # Linux / macOS: cd ~/.con
 | `voice voice set pm_alex` | Troca a voz (o serviço precisa estar rodando) |
 | `voice plugin check` / `update` | Procura uma versão nova / instala, veja [Atualizar](#atualizar) |
 
-Todo comando imprime uma linha de JSON e termina com `0` quando deu certo. Para digitar só `voice` de qualquer pasta, coloque a pasta de instalação no `PATH`. Para falar não existe comando: segure a tecla Alt direita (Option direita no macOS).
+Todo comando imprime uma linha de JSON e termina com `0` quando deu certo. Para falar não existe comando: segure a tecla Alt direita (Option direita no macOS).
 
 Para deixar o servidor MCP fora das sessões sem desinstalar nada, ponha `"disabled": true` na entrada `voice` de `mcp.servers` no `opencode.json` e reinicie o OpenCode (ou desligue por enquanto com a barra de espaço no diálogo `/mcps`). Os botões das configurações e o serviço continuam funcionando; `voice server stop` encerra o serviço.
 

@@ -8,6 +8,8 @@
                            i.e. %USERPROFILE%\.config\opencode\local-voice)
     -NoRegister            do not touch opencode.json (you register the MCP server and plugin by hand)
     -SkipModels            do not download the models now (Whisper downloads itself on first use)
+    -NoPath                do not add the install folder to your user PATH (the `voice` command then only
+                           works from that folder)
     -Voice <name>          Kokoro voice, e.g. pf_dora (default, Brazilian Portuguese), af_heart (US English),
                            em_alex (Spanish). The speech language follows the voice. See the voice table in the README.
     -WhisperModel <name>   speech-recognition size: tiny, base, small (default), medium, large-v3
@@ -17,6 +19,7 @@ param(
     [string]$InstallDir = (Join-Path (Split-Path -Parent $ConfigPath) "local-voice"),
     [switch]$NoRegister,
     [switch]$SkipModels,
+    [switch]$NoPath,
     [string]$Voice = "",
     [ValidateSet("", "tiny", "base", "small", "medium", "large-v3")][string]$WhisperModel = ""
 )
@@ -127,10 +130,22 @@ if (-not $NoRegister) {
     elseif ($LASTEXITCODE -ne 0) { throw "Could not register in OpenCode." }
 }
 
+# ---- 6. The `voice` command on the PATH (user PATH: no administrator needed, new terminals see it)
+if (-not $NoPath) {
+    try {
+        . (Join-Path $Repo "tools\userpath.ps1")
+        $res = Set-UserPathEntry -Dir $InstallDir -Action add
+        if ($res -eq "added") { Say "Added the install folder to your user PATH: open a new terminal and type  voice status" }
+    } catch {
+        Warn "Could not add the install folder to your PATH ($($_.Exception.Message)). Run it from the folder instead: .\voice status"
+    }
+}
+
 Write-Host ""
 Write-Host "Done." -ForegroundColor Green
 Write-Host "Next steps:"
 Write-Host "  1. Quit and reopen OpenCode Desktop (2.6.1 or newer)."
 Write-Host "  2. Under Settings > Extensions > Plugins, approve 'Local Voice' (it asks for 'process' and 'network')."
 Write-Host "  3. Use the Talk / Voice buttons above the message box, or hold Right Alt to talk."
+if (-not $NoPath) { Write-Host "Command line (in a NEW terminal):  voice status   |   voice server restart   |   voice replies off" }
 Write-Host "To uninstall: .\uninstall.ps1"

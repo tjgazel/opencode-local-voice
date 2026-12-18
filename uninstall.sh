@@ -53,6 +53,19 @@ if [ -x "$VPY" ] && [ -f "$INSTALL_DIR/opencode_config.py" ]; then
   "$VPY" "$INSTALL_DIR/opencode_config.py" remove "$CONFIG_PATH" "$INSTALL_DIR" || true
 fi
 
+# the `voice` command: our link in ~/.local/bin and the marked PATH line install.sh may have added to the shell file
+BIN="$HOME/.local/bin"
+if [ -L "$BIN/voice" ] && [ "$(readlink "$BIN/voice")" = "$INSTALL_DIR/voice" ]; then
+  rm -f "$BIN/voice"; say "Removed $BIN/voice"
+fi
+MARK="# opencode-local-voice: the voice command"
+for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
+  if [ -f "$RC" ] && grep -qF "$MARK" "$RC"; then
+    awk -v m="$MARK" '$0==m {skip=1; next} skip {skip=0; next} {print}' "$RC" > "$RC.ocv-tmp" && cat "$RC.ocv-tmp" > "$RC"
+    rm -f "$RC.ocv-tmp"; say "Removed the PATH line from $RC"
+  fi
+done
+
 say "Deleting $INSTALL_DIR"
 rm -rf "$INSTALL_DIR"
 

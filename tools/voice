@@ -1,4 +1,13 @@
 #!/bin/sh
 # Shortcut for voice_ctl.py (run "voice" with no arguments for the status). See voice_ctl.py for the commands.
-DIR="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")" && pwd)"
+# Works through a symlink (the installer links it into ~/.local/bin): it follows the link to find its own folder.
+SRC="$0"
+while [ -L "$SRC" ]; do
+  LINK="$(readlink "$SRC")"
+  case "$LINK" in
+    /*) SRC="$LINK" ;;
+    *) SRC="$(dirname "$SRC")/$LINK" ;;
+  esac
+done
+DIR="$(cd "$(dirname "$SRC")" && pwd)"
 exec "$DIR/.venv/bin/python" "$DIR/voice_ctl.py" "$@"
