@@ -28,9 +28,9 @@ Os botões **Falar** e **Voz** ficam acima da caixa de mensagem (na imagem, com 
 
 ![Os botões Talk e Voice acima da caixa de mensagem](docs/images/composer-buttons.png)
 
-Em **Configurações → Preferências**, a seção **Voz local** no fim da página tem o seletor de voz, os botões **Iniciar / Parar / Reiniciar** do serviço de voz e o campo **Porta** (na imagem, em inglês):
+Em **Configurações → Preferências**, a seção **Voz local** no fim da página tem o seletor de voz, os botões **Iniciar / Parar / Reiniciar** do serviço de voz, o campo **Porta** e a linha **Versão do plugin** com a verificação de atualizações (na imagem, em inglês):
 
-![A seção Local Voice em Preferências: voz, botões do serviço e porta](docs/images/settings-voice.png)
+![A seção Local Voice em Preferências: voz, botões do serviço, porta e versão do plugin](docs/images/settings-voice.png)
 
 ## Requisitos
 
