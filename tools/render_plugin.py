@@ -38,7 +38,25 @@ def main():
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     print(f"Rendered {out}")
+
+    # OpenCode Desktop cannot read a plugin manifest that starts with a UTF-8 BOM (the plugin is listed but never loads:
+    # no buttons, no settings page). Editors and PowerShell add one easily, so strip it from what we install.
+    gui_dir = os.path.dirname(os.path.abspath(out))
+    for manifest in (os.path.join(gui_dir, "plugin.toml"), os.path.join(os.path.dirname(gui_dir), "package.json")):
+        strip_bom(manifest)
     return 0
+
+
+def strip_bom(path):
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return
+    if data.startswith(b"\xef\xbb\xbf"):
+        with open(path, "wb") as f:
+            f.write(data[3:])
+        print(f"Removed a UTF-8 BOM from {path}")
 
 
 if __name__ == "__main__":
