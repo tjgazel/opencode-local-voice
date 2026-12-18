@@ -199,8 +199,6 @@ The Desktop has a settings page; the terminal UI (the `opencode` CLI) does not. 
 | `/voice plugin check` / `update` | Look for a newer release / install it |
 | `/voice help` | The list above |
 
-![The /voice status answer shown as a notification inside the OpenCode CLI](docs/images/cli-voice-command.png)
-
 The same actions are in the command palette (**Local Voice** group). The plugin lives in `~/.config/opencode/plugins/local-voice/` and is refreshed when you update; the uninstaller removes it. It needs [Bun](https://bun.sh), which the OpenCode CLI uses to run TypeScript plugins (see the OpenCode plugin docs if `/voice` does not show up). Quit and reopen the CLI after installing.
 
 To keep the MCP server out of a session without uninstalling anything, set `"disabled": true` on the `voice` entry under `mcp.servers` in `opencode.json` and restart OpenCode (or turn it off for now with Space in the `/mcps` dialog). The settings buttons and the service keep working; `/voice server stop` ends the service.
