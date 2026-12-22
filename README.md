@@ -209,7 +209,7 @@ The Desktop has a settings page; the terminal UI (the `opencode` CLI) does not. 
 | `/voice pronunciation list` | Your own pronunciations |
 | `/voice pronunciation add deploy diplói` | Add one (use "double quotes" around a phrase); `remove <word>` takes it out, `hear <text>` says a text out loud |
 | `/voice plugin check` / `update` | Look for a newer release / install it |
-| `/voice help` | What each command does, in English or Portuguese (follows your system language), with an example |
+| `/voice help` | What each command does, with an example, in English, Portuguese or Spanish (follows your system language; the commands themselves are always in English) |
 
 Answers say what happened (for example, that spoken replies are now on and will be read aloud), and a wrong command shows an example of how to type it. The same actions are in the command palette (**Local Voice** group), including slower / normal / faster speaking speed, the list of voices and your pronunciations. The plugin lives in `~/.config/opencode/plugins/local-voice/` and is refreshed when you update; the uninstaller removes it. It needs [Bun](https://bun.sh), which the OpenCode CLI uses to run TypeScript plugins (see the OpenCode plugin docs if `/voice` does not show up). Quit and reopen the CLI after installing.
 

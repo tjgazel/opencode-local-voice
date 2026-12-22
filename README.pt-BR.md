@@ -198,7 +198,7 @@ O Desktop tem uma tela de configurações; a interface de terminal (a CLI `openc
 | `/voice pronunciation list` | Suas pronúncias |
 | `/voice pronunciation add deploy diplói` | Adiciona uma (use "aspas duplas" em volta de uma frase); `remove <palavra>` tira, `hear <texto>` fala um texto em voz alta |
 | `/voice plugin check` / `update` | Procura uma versão nova / instala |
-| `/voice help` | O que cada comando faz, em português ou inglês (acompanha o idioma do sistema), com um exemplo |
+| `/voice help` | O que cada comando faz, com um exemplo, em português, inglês ou espanhol (acompanha o idioma do sistema; os comandos em si são sempre em inglês) |
 
 As respostas dizem o que aconteceu (por exemplo, que as respostas por voz foram ligadas e serão lidas em voz alta), e um comando errado mostra um exemplo de como digitar. As mesmas ações estão na paleta de comandos (grupo **Voz local**), incluindo falar mais devagar, normal ou mais rápido, a lista de vozes e as suas pronúncias. O plugin fica em `~/.config/opencode/plugins/local-voice/` e é atualizado quando você atualiza; o desinstalador o remove. Ele precisa do [Bun](https://bun.sh), que a CLI do OpenCode usa para rodar plugins em TypeScript (veja a documentação de plugins do OpenCode se o `/voice` não aparecer). Feche e abra a CLI depois de instalar.
 
