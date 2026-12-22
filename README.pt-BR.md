@@ -133,6 +133,9 @@ Arquivo `voice_config.json` na pasta de instalação, ou seja, `%USERPROFILE%\.c
   "voice": "pf_dora",
   "stt_language": "pt",
   "stt_prompt": "",
+  "stt_corrections": {},
+  "vad": true,
+  "save_audio": false,
   "speed": 1.0,
   "input_device": null,
   "output_device": null,
@@ -149,6 +152,9 @@ Arquivo `voice_config.json` na pasta de instalação, ou seja, `%USERPROFILE%\.c
 - `language` / `voice`: idioma e voz do Kokoro. Português do Brasil: `pt-br` com `pf_dora`, `pm_alex` ou `pm_santa`.
 - `stt_language`: código de idioma do Whisper (`pt`, `en`, `es`...) ou `null` para detectar sozinho.
 - `stt_prompt`: palavras que o Whisper deve escrever certo, ex.: `"deploy, commit, kubectl, OpenCode"` (até ~400 caracteres). Ajuda com termos em inglês no meio da fala em português.
+- `stt_corrections`: correções aplicadas ao que você falou, ex.: `{"cubernetes": "kubernetes"}`. Palavras inteiras, maiúsculas ou minúsculas; é o espelho de `pronunciations`.
+- `vad`: `true` (padrão) usa o detector de fala Silero para decidir quando você parou de falar no `listen` / `converse`, o que lida melhor com ruído de fundo do que só o volume. `false` volta ao limiar de volume.
+- `save_audio`: `true` guarda as últimas 30 gravações em WAV na pasta `audio` da pasta de instalação, para descobrir por que uma palavra foi ouvida errado. Desligado por padrão (nada é guardado).
 - `input_device` / `output_device`: parte do nome do dispositivo (ex.: `"Realtek"`) ou o índice. `null` usa o padrão do Windows.
 - `hotkey.key`: `lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`, `f9` a `f12`, `capslock`. Para desligar: `"enabled": false`.
 - Reinicie o serviço depois de editar o arquivo à mão: `Invoke-RestMethod http://127.0.0.1:38217/quit -Method Post`
@@ -225,4 +231,5 @@ O modelo Whisper fica no cache do Hugging Face; `-RemoveWhisperCache` também o 
 
 Este repositório: MIT. Os modelos e bibliotecas têm licenças próprias (confira antes de redistribuir):
 Kokoro-82M (hexgrad), kokoro-onnx (thewh1teagle), faster-whisper (SYSTRAN) e Whisper (OpenAI).
+Parte das grafias embutidas em português do Brasil vem do [tts-ptbr](https://github.com/peterwkdev-creator/tts-ptbr) (MIT) e do [dizione-ptbr](https://github.com/SemFence/dizione-ptbr) (Apache-2.0); ainda não foram conferidas de ouvido.
 Os modelos não estão neste repositório: são baixados das fontes originais durante a instalação.

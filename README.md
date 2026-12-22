@@ -135,6 +135,9 @@ File `local-voice\voice_config.json` in the install folder, i.e. `%USERPROFILE%\
   "voice": "pf_dora",
   "stt_language": "pt",
   "stt_prompt": "",
+  "stt_corrections": {},
+  "vad": true,
+  "save_audio": false,
   "speed": 1.0,
   "input_device": null,
   "output_device": null,
@@ -145,13 +148,16 @@ File `local-voice\voice_config.json` in the install folder, i.e. `%USERPROFILE%\
 }
 ```
 
-- `pronunciations`: your own respellings for words the voice reads badly, e.g. `{"kubernetes": "cubernétis"}`. The easy way is **Settings → Preferences → Local Voice → Pronunciation**: type the word, type how it should sound (spell it the way it is spoken), press **Add**, and use **Hear** to check it. It applies at once, no restart; the words you add show up in a list with **Hear** and **Remove**. Your words win over the built-in list (about 40 English tech terms for the Portuguese voice). Whole words, case-insensitive; yours win over the built-in list and work in every language.
+- `pronunciations`: your own respellings for words the voice reads badly, e.g. `{"kubernetes": "cubernétis"}`. The easy way is **Settings → Preferences → Local Voice → Pronunciation**: type the word, type how it should sound (spell it the way it is spoken), press **Add**, and use **Hear** to check it. It applies at once, no restart; the words you add show up in a list with **Hear** and **Remove**. Your words win over the built-in list (about 40 English tech terms for the Portuguese voice, plus about 75 community respellings that have not been checked by ear yet). Whole words, case-insensitive; yours win over the built-in list and work in every language.
   With a Portuguese voice, common English tech terms (deploy, commit, push, branch, GitHub, API...) already have a built-in respelling; these are approximations by ear, so fix any that sound off.
 
 - `language` / `voice`: Kokoro language and voice. Brazilian Portuguese: `pt-br` with `pf_dora`, `pm_alex` or `pm_santa`.
   American English: `en-us` with `af_heart`, `af_bella`, `am_adam`... (see the [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md)).
 - `stt_language`: Whisper language code (`pt`, `en`, `es`, ...) or `null` to auto-detect.
 - `stt_prompt`: words Whisper should spell right, e.g. `"deploy, commit, kubectl, OpenCode"` (up to ~400 characters). Helps with English terms inside Portuguese speech.
+- `stt_corrections`: fixes applied to what you said, e.g. `{"cubernetes": "kubernetes"}`. Whole words, any case; the mirror image of `pronunciations`.
+- `vad`: `true` (default) uses the Silero speech detector to decide when you stopped talking in `listen` / `converse`, which copes better with background noise than loudness alone. `false` goes back to the loudness threshold.
+- `save_audio`: `true` keeps the last 30 recordings as WAV files in the `audio` folder of the install folder, to find out why a word was misheard. Off by default (nothing is stored).
 - `input_device` / `output_device`: part of the device name (e.g. `"Realtek"`) or its index. `null` uses the Windows default.
 - `hotkey.key`: `lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`, `f9`–`f12`, `capslock`. Set `"enabled": false` to turn it off.
 - After editing the file by hand, restart the service: `Invoke-RestMethod http://127.0.0.1:38217/quit -Method Post`
@@ -236,4 +242,5 @@ The Whisper model stays in the Hugging Face cache; add `-RemoveWhisperCache` to 
 
 This repository is MIT-licensed. The models and libraries have their own licenses; check them before redistributing:
 Kokoro-82M (hexgrad), kokoro-onnx (thewh1teagle), faster-whisper (SYSTRAN) and Whisper (OpenAI).
+Some of the built-in Brazilian Portuguese respellings come from [tts-ptbr](https://github.com/peterwkdev-creator/tts-ptbr) (MIT) and [dizione-ptbr](https://github.com/SemFence/dizione-ptbr) (Apache-2.0).
 The models are **not** in this repository: they are downloaded from their original sources during installation.

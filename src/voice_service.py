@@ -12,6 +12,7 @@ import re
 import sys
 import threading
 import time
+import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import numpy as np
@@ -28,6 +29,9 @@ DEFAULTS = {
     "language": "pt-br",       # Kokoro language: pt-br, en-us, en-gb, es, fr-fr, it, ja, cmn, hi
     "voice": "pf_dora",        # pt-br: pf_dora, pm_alex, pm_santa | en-us: af_heart, af_bella, am_adam ...
     "stt_language": "pt",      # Whisper language code (pt, en, es, ...) or null to auto-detect
+    "stt_corrections": {},     # fixes applied to what you said, e.g. {"cubernetes": "kubernetes"}; whole words, any case
+    "save_audio": False,       # keep the last recordings in the "audio" folder (to find out why a word was misheard)
+    "vad": True,               # decide with a speech detector (Silero) when you stopped talking; False = loudness only
     "stt_prompt": "",          # hint for Whisper: words it should spell right, e.g. "deploy, commit, kubectl, OpenCode"
     "speed": 1.0,
     "input_device": None,      # part of the device name or its index; None = Windows default
@@ -149,11 +153,46 @@ PRONUNCIATIONS_PT = {
     "change": "chêinji", "changes": "chêinjis", "changelog": "chêinjilógui",
 }
 
+# Community respellings, shipped as defaults but NOT yet checked by ear with the Kokoro pt-br voices: listen and fix
+# anything that sounds off. When the same word is in more than one list, the most reliable source wins:
+# tts-ptbr > dizione-ptbr > PRONUNCIATIONS_PT above (the oldest and least tested). Your own "pronunciations" in
+# voice_config.json win over all of them.
+# tts-ptbr (MIT, https://github.com/peterwkdev-creator/tts-ptbr), tuned by ear for Kokoro by its author:
+PRONUNCIATIONS_PT_TTSPTBR = {
+    "claude code": "Cláude Côude", "tokens": "tôquens", "token": "tôquen", "prompts": "prómpts", "prompt": "prómpt",
+    "reels": "Ríls", "reel": "Ríl", "github": "Guít Râb", "elevenlabs": "Iléven Lébs", "skill": "squíl",
+    "deploy": "diplói", "commit": "comít", "cache": "quéche", "claude.ai": "claude ponto ei ai",
+    "subagentes": "súbi agentes", "subagente": "súbi agente",
+}
+# dizione-ptbr data/loanwords.tsv (Apache-2.0, https://github.com/SemFence/dizione-ptbr), written for that project's own
+# phonemizer rules, so not tuned for Kokoro:
+PRONUNCIATIONS_PT_DIZIONE = {
+    "app": "épi", "apps": "épis", "byte": "báiti", "bytes": "báitis", "kilobyte": "quilobáiti",
+    "kilobytes": "quilobáitis", "megabyte": "megabáiti", "megabytes": "megabáitis", "gigabyte": "gigabáiti",
+    "gigabytes": "gigabáitis", "terabyte": "terabáiti", "terabytes": "terabáitis", "software": "sófituer",
+    "softwares": "sófituers", "hardware": "rárduer", "download": "dãulôudi", "downloads": "dãulôudis",
+    "upload": "aplôudi", "online": "onláini", "offline": "ofláini", "email": "imêiu", "emails": "imêius",
+    "wifi": "uaifái", "website": "uebsáiti", "browser": "bráuzer", "login": "lóguin", "logout": "logáuti",
+    "feedback": "fidibéqui", "podcast": "pódiquésti", "podcasts": "pódiquéstis", "streaming": "istrímin",
+    "smartphone": "ismartifôuni", "smartphones": "ismartifôunis", "notebook": "noutibúqui", "laptop": "léptópi",
+    "cloud": "cláudi", "chatbot": "chetibóti", "startup": "istartápi", "startups": "istartápis",
+    "marketing": "márquetin", "designer": "dizáiner", "gamer": "guêimer", "youtube": "iutúbi", "youtuber": "iutúber",
+    "google": "gúgou", "whatsapp": "uótsápi", "facebook": "feicibúqui", "twitter": "tuíter", "tiktok": "tiquitóqui",
+    "netflix": "nétiflíquis", "spotify": "ispótifai", "iphone": "aifôuni", "android": "andróidi",
+    "windows": "uíndous", "linux": "línuquis", "apple": "épou", "macbook": "mékibúqui", "macos": "mékôs",
+    "microsoft": "maicrosófiti", "github": "guitirrábi", "freelancer": "frilâncer", "selfie": "sélfi",
+    "cookie": "cúqui", "cookies": "cúquis", "pendrive": "pendráivi", "bluetooth": "blutúfi", "update": "apidêiti",
+    "upgrade": "apigrêidi", "whisper": "uísper", "token": "tôuquen", "tokens": "tôuquens", "prompt": "prómpiti",
+    "prompts": "prómpitis",
+}
+
 
 def pronunciation_table():
     table = {}
     if str(CFG["language"])[:2].lower() == "pt":
         table.update(PRONUNCIATIONS_PT)
+        table.update(PRONUNCIATIONS_PT_DIZIONE)
+        table.update(PRONUNCIATIONS_PT_TTSPTBR)
     user = CFG.get("pronunciations")
     if isinstance(user, dict):
         table.update({str(k).lower(): str(v) for k, v in user.items()})
@@ -309,6 +348,8 @@ def get_whisper():
 
 
 SR = 16000
+_vad_model = None
+_vad_failed = False
 
 
 class Recorder:
@@ -347,6 +388,30 @@ class Recorder:
             self.chunks = []
             return audio
 
+    def _speaking_now(self):
+        """True if the last ~0.35 s of the microphone contain speech (Silero VAD; None if it is not available)."""
+        global _vad_model, _vad_failed
+        if _vad_failed or not CFG.get("vad", True):
+            return None
+        try:
+            if _vad_model is None:
+                from faster_whisper.vad import get_vad_model
+                _vad_model = get_vad_model()
+            need, tail, n = 512 * 11, [], 0         # 11 windows of 512 samples = 0.35 s
+            for c in reversed(self.chunks[-40:]):
+                tail.append(c)
+                n += len(c)
+                if n >= need:
+                    break
+            if n < need:
+                return False
+            audio = np.concatenate(tail[::-1])[-need:].astype("float32")
+            return bool(float(np.max(_vad_model(audio))) > 0.5)
+        except Exception as e:
+            _vad_failed = True
+            log.warning("speech detector unavailable, using loudness only: %s", e)
+            return None
+
     def level(self):
         if not self.chunks:
             return 0.0
@@ -365,7 +430,12 @@ class Recorder:
         heard, last_voice = False, time.time()
         while time.time() - t0 < max_s:
             time.sleep(0.08)
-            if self.level() > thr:
+            v = self._speaking_now()
+            if v is None:                       # no speech detector: fall back to loudness
+                v = self.level() > thr
+            elif v and self.level() < 0.004:    # the detector fired on near silence: ignore it
+                v = False
+            if v:
                 heard, last_voice = True, time.time()
             if heard and time.time() - last_voice > silence_s:
                 break
@@ -378,6 +448,35 @@ class Recorder:
 REC = Recorder()
 
 
+def apply_corrections(text):
+    fixes = CFG.get("stt_corrections")
+    if not isinstance(fixes, dict) or not fixes or not text:
+        return text
+    table = {str(k).lower(): str(v) for k, v in fixes.items() if str(k).strip()}
+    pattern = re.compile(r"(?<![\w])(" + "|".join(re.escape(k) for k in sorted(table, key=len, reverse=True)) + r")(?![\w])",
+                         re.I)
+    return pattern.sub(lambda m: table[m.group(1).lower()], text)
+
+
+def save_recording(audio, text):
+    """With "save_audio" on: keep the last 30 recordings (wav) in the "audio" folder, next to the log."""
+    try:
+        folder = os.path.join(BASE, "audio")
+        os.makedirs(folder, exist_ok=True)
+        name = time.strftime("%Y%m%d-%H%M%S") + ".wav"
+        pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
+        with wave.open(os.path.join(folder, name), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes(pcm)
+        log.info("saved recording %s (%.1fs): %r", name, len(audio) / SR, text[:60])
+        for old in sorted(os.listdir(folder))[:-30]:
+            os.remove(os.path.join(folder, old))
+    except Exception:
+        log.exception("could not save the recording")
+
+
 def transcribe(audio):
     if audio is None or len(audio) < SR * 0.4:
         return ""
@@ -387,7 +486,9 @@ def transcribe(audio):
     segs, _ = get_whisper().transcribe(audio, language=CFG.get("stt_language") or None, beam_size=1,
                                        vad_filter=True, condition_on_previous_text=False,
                                        initial_prompt=(str(CFG.get("stt_prompt") or "").strip()[:400] or None))
-    text = " ".join(s.text.strip() for s in segs).strip()
+    text = apply_corrections(" ".join(s.text.strip() for s in segs).strip())
+    if CFG.get("save_audio"):
+        save_recording(audio, text)
     log.info("transcribed %.1fs of audio in %.1fs: %r", len(audio) / SR, time.time() - t, text[:80])
     return text
 
@@ -431,14 +532,14 @@ class Handler(BaseHTTPRequestHandler):
     def _pronunciations(self):
         user = CFG.get("pronunciations")
         return {"ok": True, "user": user if isinstance(user, dict) else {},
-                "builtin_count": len(PRONUNCIATIONS_PT), "builtin_applies": str(CFG["language"])[:2].lower() == "pt"}
+                "builtin_count": len({**PRONUNCIATIONS_PT, **PRONUNCIATIONS_PT_DIZIONE, **PRONUNCIATIONS_PT_TTSPTBR}), "builtin_applies": str(CFG["language"])[:2].lower() == "pt"}
 
     def do_POST(self):
         try:
             b = self._body()
             p = self.path
             if p == "/state":
-                for k in ("auto_speak", "language", "voice", "stt_language", "stt_prompt", "speed", "input_device", "output_device"):
+                for k in ("auto_speak", "language", "voice", "stt_language", "stt_prompt", "stt_corrections", "save_audio", "vad", "speed", "input_device", "output_device"):
                     if k in b:
                         CFG[k] = b[k]
                 # picking a voice also switches the speech language and the listening language (unless given)
