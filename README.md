@@ -209,9 +209,9 @@ The Desktop has a settings page; the terminal UI (the `opencode` CLI) does not. 
 | `/voice pronunciation list` | Your own pronunciations |
 | `/voice pronunciation add deploy diplói` | Add one (use "double quotes" around a phrase); `remove <word>` takes it out, `hear <text>` says a text out loud |
 | `/voice plugin check` / `update` | Look for a newer release / install it |
-| `/voice help` | The list above |
+| `/voice help` | What each command does, in English or Portuguese (follows your system language), with an example |
 
-The same actions are in the command palette (**Local Voice** group). The plugin lives in `~/.config/opencode/plugins/local-voice/` and is refreshed when you update; the uninstaller removes it. It needs [Bun](https://bun.sh), which the OpenCode CLI uses to run TypeScript plugins (see the OpenCode plugin docs if `/voice` does not show up). Quit and reopen the CLI after installing.
+Answers say what happened (for example, that spoken replies are now on and will be read aloud), and a wrong command shows an example of how to type it. The same actions are in the command palette (**Local Voice** group), including slower / normal / faster speaking speed, the list of voices and your pronunciations. The plugin lives in `~/.config/opencode/plugins/local-voice/` and is refreshed when you update; the uninstaller removes it. It needs [Bun](https://bun.sh), which the OpenCode CLI uses to run TypeScript plugins (see the OpenCode plugin docs if `/voice` does not show up). Quit and reopen the CLI after installing.
 
 To keep the MCP server out of a session without uninstalling anything, set `"disabled": true` on the `voice` entry under `mcp.servers` in `opencode.json` and restart OpenCode (or turn it off for now with Space in the `/mcps` dialog). The settings buttons and the service keep working; `/voice server stop` ends the service.
 

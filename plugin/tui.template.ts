@@ -21,10 +21,43 @@ const lang = String(process.env.LC_ALL || process.env.LC_MESSAGES || process.env
 const PT = /^pt/i.test(lang)
 const T = (en: string, pt: string) => (PT ? pt : en)
 
-const USAGE = T(
-  "/voice status | server start|stop|restart|port <n> | replies on|off | silence | speed [0.5-2.0] | voice list|set <id> | pronunciation list|add|remove|hear | plugin check|update",
-  "/voice status | server start|stop|restart|port <n> | replies on|off | silence | speed [0.5-2.0] | voice list|set <id> | pronunciation list|add|remove|hear | plugin check|update",
+const HELP = T(
+  [
+    "Local Voice: type /voice and a command",
+    "/voice status: is the voice service running, and the current settings",
+    "/voice server start|stop|restart: turn the voice service on or off (it also starts by itself when needed)",
+    "/voice server port 38300: change the service port",
+    "/voice replies on|off: read the agent's replies aloud (on) or keep them silent (off)",
+    "/voice silence: stop talking right now (replies stay as they were)",
+    "/voice speed 1.2: speaking speed from 0.5 to 2.0 (1.0 is normal); alone it shows the current one",
+    "/voice voice list: the available voices;  /voice voice set pm_alex  switches the voice",
+    "/voice pronunciation list|add|remove|hear: your respellings for words the voice reads badly, e.g. /voice pronunciation add deploy diplói",
+    "/voice plugin check|update: look for a newer version, or install it",
+  ].join("\n"),
+  [
+    "Voz local: digite /voice e um comando",
+    "/voice status: mostra se o serviço de voz está rodando e as configurações atuais",
+    "/voice server start|stop|restart: liga ou desliga o serviço de voz (ele também liga sozinho quando precisa)",
+    "/voice server port 38300: muda a porta do serviço",
+    "/voice replies on|off: lê as respostas do agente em voz alta (on) ou deixa em silêncio (off)",
+    "/voice silence: para de falar agora (as respostas continuam como estavam)",
+    "/voice speed 1.2: velocidade da fala, de 0,5 a 2,0 (1,0 é o normal); sozinho mostra a atual",
+    "/voice voice list: as vozes disponíveis;  /voice voice set pm_alex  troca a voz",
+    "/voice pronunciation list|add|remove|hear: suas grafias para palavras que a voz lê mal, ex.: /voice pronunciation add deploy diplói",
+    "/voice plugin check|update: procura uma versão nova, ou instala",
+  ].join("\n"),
 )
+
+// one example per command, shown after an error so the person sees how to type it
+const USES: Record<string, [string, string]> = {
+  speed: ["/voice speed 1.2   (0.5 to 2.0)", "/voice speed 1.2   (de 0,5 a 2,0)"],
+  server: ["/voice server start | stop | restart | port 38300", "/voice server start | stop | restart | port 38300"],
+  replies: ["/voice replies on   or   /voice replies off", "/voice replies on   ou   /voice replies off"],
+  voice: ["/voice voice list   or   /voice voice set pm_alex", "/voice voice list   ou   /voice voice set pm_alex"],
+  pronunciation: ["/voice pronunciation add deploy diplói   (also: list, remove, hear)", "/voice pronunciation add deploy diplói   (também: list, remove, hear)"],
+  plugin: ["/voice plugin check   or   /voice plugin update", "/voice plugin check   ou   /voice plugin update"],
+}
+const KNOWN = new Set(["status", "info", "server", "replies", "silence", "speed", "voice", "pronunciation", "pron", "plugin", "help", "?"])
 
 type Result = { code: number; out: string; err: string }
 
@@ -82,25 +115,42 @@ function describe(args: string[], r: Result): { ok: boolean; message: string } {
     return { ok: false, message: r.code === 3 ? T("No network: could not reach GitHub.", "Sem rede: não consegui falar com o GitHub.") : T("The update did not finish; see update.log in the install folder.", "A atualização não terminou; veja o update.log na pasta de instalação.") }
   }
   if (!j) return { ok: false, message: T("No answer from the voice command.", "O comando de voz não respondeu.") + (r.err ? " " + r.err.trim() : "") }
-  if (j.ok === false) return { ok: false, message: String(j.error || T("Failed.", "Falhou.")) }
+  if (j.ok === false) {
+    let msg = String(j.error || T("Failed.", "Falhou."))
+    if (a === "speed" && /speed must be/.test(msg)) msg = T("The speed must be a number from 0.5 to 2.0 (1.0 is normal).", "A velocidade deve ser um número de 0,5 a 2,0 (1,0 é o normal).")
+    if (/^usage:/i.test(msg)) msg = T("That command is incomplete.", "Esse comando está incompleto.")
+    const use = USES[a === "pron" ? "pronunciation" : a]
+    return { ok: false, message: msg + (use ? "\n" + T("Example: ", "Exemplo: ") + T(use[0], use[1]) : "") }
+  }
   if (a === "status" || a === "info") {
     const state = j.running ? T(`running on port ${j.port}`, `rodando na porta ${j.port}`) : T(`stopped (port ${j.port})`, `parado (porta ${j.port})`)
-    return { ok: true, message: T("Voice service ", "Serviço de voz ") + state + " · " + T("replies ", "respostas ") + (j.replies === "on" ? T("on", "ligadas") : T("off", "desligadas")) + " · " + T("voice ", "voz ") + (j.voice || "-") + " · v" + (j.version || "?") }
+    return { ok: true, message: T("Voice service ", "Serviço de voz ") + state + "\n" + T("Spoken replies: ", "Respostas por voz: ") + (j.replies === "on" ? T("on", "ligadas") : T("off", "desligadas")) + " · " + T("voice ", "voz ") + (j.voice || "-") + " · " + T("speed ", "velocidade ") + (j.speed != null ? Number(j.speed).toFixed(2).replace(/0$/, "") : "-") + " · v" + (j.version || "?") + "\n" + T("Type /voice help for the commands.", "Digite /voice help para ver os comandos.") }
   }
   if (a === "server") {
-    if (b === "stop") return { ok: true, message: T("Voice service stopped.", "Serviço de voz parado.") }
-    if (b === "port") return { ok: true, message: T(`Port is now ${j.port}.`, `A porta agora é ${j.port}.`) }
+    if (b === "stop") return { ok: true, message: T("Voice service stopped. It starts again by itself the next time you use the voice.", "Serviço de voz parado. Ele liga sozinho de novo na próxima vez que você usar a voz.") }
+    if (b === "port") return { ok: true, message: T(`The service port is now ${j.port}. The service restarted on it.`, `A porta do serviço agora é ${j.port}. O serviço reiniciou nela.`) }
     return { ok: true, message: T(`Voice service running on port ${j.port}.`, `Serviço de voz rodando na porta ${j.port}.`) }
   }
-  if (a === "replies") return { ok: true, message: T("Spoken replies: ", "Respostas por voz: ") + (j.replies === "on" ? T("on", "ligadas") : T("off", "desligadas")) }
-  if (a === "speed") return { ok: true, message: T("Speaking speed: ", "Velocidade da fala: ") + j.speed + (j.speed === 1 ? T(" (normal)", " (normal)") : "") }
-  if (a === "silence") return { ok: true, message: T("Stopped speaking.", "Parei de falar.") }
+  if (a === "replies") {
+    const on = j.replies === "on"
+    return { ok: true, message: on
+      ? T("Spoken replies ON: new replies will be read aloud.", "Respostas por voz LIGADAS: as próximas respostas serão lidas em voz alta.")
+      : T("Spoken replies OFF: replies stay silent. Use /voice replies on to hear them.", "Respostas por voz DESLIGADAS: as respostas ficam em silêncio. Use /voice replies on para ouvir.") }
+  }
+  if (a === "silence") return { ok: true, message: T("Stopped speaking. Spoken replies stay as they were.", "Parei de falar. As respostas por voz continuam como estavam.") }
+  if (a === "speed") {
+    const v = Number(j.speed).toFixed(2).replace(/0$/, "")
+    return { ok: true, message: b === undefined
+      ? T(`Speaking speed: ${v} (1.0 is normal). Change it with /voice speed 1.2`, `Velocidade da fala: ${v} (1,0 é o normal). Mude com /voice speed 1.2`)
+      : T(`Speaking speed set to ${v} (1.0 is normal). It applies to the next thing the voice says.`, `Velocidade da fala ajustada para ${v} (1,0 é o normal). Vale para a próxima fala.`) }
+  }
   if (a === "voice") {
     if (b === "list") {
       const cur = String(j.current || "")
       const same = (j.voices || []).filter((v: string) => v.charAt(0) === cur.charAt(0))
-      return { ok: true, message: T(`Voice: ${cur}. Same language: ${same.join(", ")}. (${(j.voices || []).length} in total; /voice voice set <id>)`, `Voz: ${cur}. Do mesmo idioma: ${same.join(", ")}. (${(j.voices || []).length} no total; /voice voice set <id>)`) }
+      return { ok: true, message: T(`Voice: ${cur}. Same language: ${same.join(", ")}. (${(j.voices || []).length} in total; switch with /voice voice set <id>)`, `Voz: ${cur}. Do mesmo idioma: ${same.join(", ")}. (${(j.voices || []).length} no total; troque com /voice voice set <id>)`) }
     }
+    if (b === "set") return { ok: true, message: T(`Voice changed to ${j.voice}. The speech and listening language follow the voice.`, `Voz trocada para ${j.voice}. O idioma da fala e da escuta acompanham a voz.`) }
     return { ok: true, message: T("Voice: ", "Voz: ") + j.voice }
   }
   if (a === "pronunciation" || a === "pron") {
@@ -108,10 +158,10 @@ function describe(args: string[], r: Result): { ok: boolean; message: string } {
     const keys = Object.keys(user)
     if (b === "hear") return { ok: true, message: T("Spoke: ", "Falei: ") + j.spoken }
     if (b === "list" || !b) {
-      const list = keys.length ? keys.map((k) => `${k} → ${user[k]}`).join("; ") : T("none yet", "nenhuma ainda")
+      const list = keys.length ? keys.map((k) => `${k} → ${user[k]}`).join("; ") : T("none yet (add one with /voice pronunciation add deploy diplói)", "nenhuma ainda (adicione com /voice pronunciation add deploy diplói)")
       return { ok: true, message: T(`Your pronunciations: ${list}`, `Suas pronúncias: ${list}`) + (j.builtin ? T(` (+${j.builtin} built in)`, ` (+${j.builtin} embutidas)`) : "") }
     }
-    return { ok: true, message: T(`Saved. You have ${keys.length} of your own.`, `Salvo. Você tem ${keys.length} só suas.`) }
+    return { ok: true, message: (b === "add" ? T("Added. ", "Adicionada. ") : T("Removed. ", "Removida. ")) + T(`Your own pronunciations: ${keys.length}. They apply right away.`, `Pronúncias suas: ${keys.length}. Valem na hora.`) }
   }
   return { ok: true, message: T("Done.", "Pronto.") }
 }
@@ -127,11 +177,12 @@ const SLOW = new Set(["server", "plugin", "restart", "start"])
 export default Plugin.define({
   id: "local-voice.cli",
   setup(context) {
-    const show = (variant: string, message: string) => context.ui.toast.show({ title: T("Local Voice", "Voz local"), message, variant, duration: 6000 })
+    const show = (variant: string, message: string, duration = 8000) => context.ui.toast.show({ title: T("Local Voice", "Voz local"), message, variant, duration })
 
     const execute = async (input?: string) => {
       const args = toArgs(input)
-      if (args[0] === "help" || args[0] === "?") { show("info", USAGE); return }
+      if (args[0] === "help" || args[0] === "?") { show("info", HELP, 30000); return }
+      if (!KNOWN.has(args[0])) { show("warning", T(`"${args[0]}" is not a voice command.\n`, `"${args[0]}" não é um comando de voz.\n`) + HELP, 30000); return }
       if (SLOW.has(args[0]) && !(args[0] === "plugin" && args[1] === "check") && !(args[0] === "server" && args[1] === "status")) {
         show("info", T("Working on it…", "Trabalhando nisso…"))
       }
@@ -154,7 +205,7 @@ export default Plugin.define({
       commands: [
         {
           id: "voice.command",
-          title: T("Voice: run a command (/voice …)", "Voz: rodar um comando (/voice …)"),
+          title: T("Voice: type a command (/voice help lists them)", "Voz: digitar um comando (/voice help mostra a lista)"),
           group: T("Local Voice", "Voz local"),
           palette: true,
           slash: { name: "voice", arguments: true },
@@ -167,6 +218,12 @@ export default Plugin.define({
         palette("replies-on", T("spoken replies on", "ligar as respostas por voz"), "replies on"),
         palette("replies-off", T("spoken replies off", "desligar as respostas por voz"), "replies off"),
         palette("silence", T("stop speaking now", "parar de falar agora"), "silence"),
+        palette("speed-slow", T("speak slower (speed 0.9)", "falar mais devagar (velocidade 0,9)"), "speed 0.9"),
+        palette("speed-normal", T("normal speaking speed (1.0)", "velocidade normal da fala (1,0)"), "speed 1.0"),
+        palette("speed-fast", T("speak faster (speed 1.2)", "falar mais rápido (velocidade 1,2)"), "speed 1.2"),
+        palette("voices", T("show the available voices", "ver as vozes disponíveis"), "voice list"),
+        palette("pronunciations", T("show my pronunciations", "ver minhas pronúncias"), "pronunciation list"),
+        palette("help", T("help: what each command does", "ajuda: o que cada comando faz"), "help"),
         palette("update-check", T("check for a plugin update", "procurar atualização do plugin"), "plugin check"),
         palette("update", T("update the plugin", "atualizar o plugin"), "plugin update"),
       ],
