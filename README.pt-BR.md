@@ -32,7 +32,7 @@ Os botões **Falar** e **Voz** ficam acima da caixa de mensagem (na imagem, com 
 
 Em **Configurações → Preferências**, a seção **Voz local** no fim da página tem o seletor de voz, o campo **Velocidade da fala** (de 0,5 a 2,0, com botão **Ouvir**), os botões **Iniciar / Parar / Reiniciar** do serviço de voz, o campo **Porta** e a linha **Versão do plugin** com a verificação de atualizações (na imagem, em inglês):
 
-![A seção Local Voice em Preferências: voz, botões do serviço, porta, pronúncia e versão do plugin](docs/images/settings-voice.png)
+![A seção Local Voice em Preferências: voz, velocidade da fala, botões do serviço, porta, pronúncia e versão do plugin](docs/images/settings-voice.png)
 
 ## Requisitos
 

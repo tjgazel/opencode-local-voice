@@ -33,7 +33,7 @@ The **Talk** and **Voice** buttons sit above the message box:
 
 Under **Settings → Preferences**, the **Local Voice** section at the bottom of the page has the voice select, the **Speaking speed** field (0.5 to 2.0, with a **Hear** button), the **Start / Stop / Restart** buttons for the voice service, the **Port** field and the **Plugin version** row with the update check:
 
-![The Local Voice section in Preferences: voice, service buttons, port, pronunciation and plugin version](docs/images/settings-voice.png)
+![The Local Voice section in Preferences: voice, speaking speed, service buttons, port, pronunciation and plugin version](docs/images/settings-voice.png)
 
 ## Requirements
 
@@ -148,7 +148,7 @@ File `local-voice\voice_config.json` in the install folder, i.e. `%USERPROFILE%\
 }
 ```
 
-- `pronunciations`: your own respellings for words the voice reads badly, e.g. `{"kubernetes": "cubernétis"}`. The easy way is **Settings → Preferences → Local Voice → Pronunciation**: type the word, type how it should sound (spell it the way it is spoken), press **Add**, and use **Hear** to check it. It applies at once, no restart; the words you add show up in a list with **Hear** and **Remove**. Your words win over the built-in list (about 40 English tech terms for the Portuguese voice, plus about 75 community respellings and about 210 more written from the rules below, none of them checked by ear yet). Whole words, case-insensitive; yours win over the built-in list and work in every language.
+- `pronunciations`: your own respellings for words the voice reads badly, e.g. `{"kubernetes": "cubernétis"}`. The easy way is **Settings → Preferences → Local Voice → Pronunciation**: type the word, type how it should sound (spell it the way it is spoken), press **Add**, and use **Hear** to check it. It applies at once, no restart; the words you add show up in a list with **Hear** and **Remove**. Your words win over the built-in list (for the Portuguese voice, 328 English tech terms come built in: some tested by ear, the rest from community lists and from the rules below). Whole words, case-insensitive; yours win over the built-in list and work in every language.
   With a Portuguese voice, common English tech terms (deploy, commit, push, branch, GitHub, API...) already have a built-in respelling; these are approximations by ear, so fix any that sound off.
 
   **How to write a good respelling** (how a Brazilian says the word, spelled the Portuguese way): a word that ends in a consonant gets an `i` (`push` → `púchi`, `log` → `lógui`); `ch` is `ch`, `j`/`ge` is `j`, hard c/k before e or i is `qu`, hard g before e or i is `gu`; English long *a* → `êi`, long *i* → `ái`, long *o* → `ôu`, *ow/ou* → `áu`, long *u* → `iú`; `w` → `u`, a leading `y` → `i`, a leading `h` → `rr`; `-er` stays `er`, `-ing` → `in`. An accent marks the stressed syllable. Two things the voice gets wrong: **never leave an accented letter alone** (`á pê í` is read as "í agudo"; write `á pê i`), and write acronyms by their Portuguese letter names (`api` → `á pê i`). The full list of rules and the extra respellings live in `src/pronunciations_pt.py`; it is the last resort, so every other list and your own words win over it.
