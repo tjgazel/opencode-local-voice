@@ -145,7 +145,7 @@ def list_voices():
 PRONUNCIATIONS_PT = {
     "deploy": "diplói", "commit": "cómiti", "push": "púchi", "pull request": "pul riquést", "merge": "mérji",
     "branch": "brénchi", "bug": "bâgui", "build": "bíldi", "backend": "béquêndi", "frontend": "fronteêndi",
-    "framework": "freimuérqui", "script": "scrípti", "plugin": "pluguim", "plugins": "pluguins", "device": "diváis", "devices": "diváissis", "cache": "quéchi", "token": "tôquen",
+    "framework": "freimuérqui", "script": "scrípti", "plugin": "pluguim", "plugins": "pluguins", "device": "deváice", "devices": "deváicis", "cache": "quéchi", "token": "tôquen",
     "prompt": "prômpti", "log": "lógui", "app": "épi", "github": "guíthâbi", "opencode": "ôupen côude",
     "claude": "clód", "api": "á pê í", "mcp": "ême cê pê", "cli": "cê éli í", "json": "jêison",
     "url": "u érre éli", "python": "páiton", "javascript": "jávascrípti", "typescript": "taipscrípti",
