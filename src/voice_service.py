@@ -18,6 +18,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 import sounddevice as sd
 
+try:                                  # more respellings, the last resort (pronunciations_pt.py, next to this file)
+    from pronunciations_pt import LEARNED as PRONUNCIATIONS_PT_LEARNED
+except Exception:
+    PRONUNCIATIONS_PT_LEARNED = {}
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 PID_PATH = os.path.join(BASE, "voice.pid")
 CONFIG_PATH = os.path.join(BASE, "voice_config.json")
@@ -147,7 +152,7 @@ PRONUNCIATIONS_PT = {
     "branch": "brénchi", "bug": "bâgui", "build": "bíldi", "backend": "béquêndi", "frontend": "fronteêndi",
     "framework": "freimuérqui", "script": "scrípti", "plugin": "pluguim", "plugins": "pluguins", "pronunciations": "pronunciéchions", "device": "deváice", "devices": "deváicis", "cache": "quéchi", "token": "tôquen",
     "prompt": "prômpti", "log": "lógui", "app": "épi", "github": "guíthâbi", "opencode": "ôupen côude",
-    "claude": "clód", "api": "á pê í", "mcp": "ême cê pê", "cli": "cê éli í", "json": "jêison",
+    "claude": "clód", "api": "á pê i", "mcp": "ême cê pê", "cli": "cê éli i", "json": "jêison",
     "url": "u érre éli", "python": "páiton", "javascript": "jávascrípti", "typescript": "taipscrípti",
     "windows": "uíndous", "linux": "línucs", "readme": "ríd-mi", "whisper": "uísper", "kokoro": "cocóro",
     "change": "chêinji", "changes": "chêinjis", "changelog": "chêinjilógui",
@@ -190,6 +195,7 @@ PRONUNCIATIONS_PT_DIZIONE = {
 def pronunciation_table():
     table = {}
     if str(CFG["language"])[:2].lower() == "pt":
+        table.update(PRONUNCIATIONS_PT_LEARNED)
         table.update(PRONUNCIATIONS_PT)
         table.update(PRONUNCIATIONS_PT_DIZIONE)
         table.update(PRONUNCIATIONS_PT_TTSPTBR)
@@ -536,7 +542,7 @@ class Handler(BaseHTTPRequestHandler):
     def _pronunciations(self):
         user = CFG.get("pronunciations")
         return {"ok": True, "user": user if isinstance(user, dict) else {},
-                "builtin_count": len({**PRONUNCIATIONS_PT, **PRONUNCIATIONS_PT_DIZIONE, **PRONUNCIATIONS_PT_TTSPTBR}), "builtin_applies": str(CFG["language"])[:2].lower() == "pt"}
+                "builtin_count": len({**PRONUNCIATIONS_PT_LEARNED, **PRONUNCIATIONS_PT, **PRONUNCIATIONS_PT_DIZIONE, **PRONUNCIATIONS_PT_TTSPTBR}), "builtin_applies": str(CFG["language"])[:2].lower() == "pt"}
 
     def do_POST(self):
         try:
