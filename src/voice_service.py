@@ -28,6 +28,7 @@ DEFAULTS = {
     "language": "pt-br",       # Kokoro language: pt-br, en-us, en-gb, es, fr-fr, it, ja, cmn, hi
     "voice": "pf_dora",        # pt-br: pf_dora, pm_alex, pm_santa | en-us: af_heart, af_bella, am_adam ...
     "stt_language": "pt",      # Whisper language code (pt, en, es, ...) or null to auto-detect
+    "stt_prompt": "",          # hint for Whisper: words it should spell right, e.g. "deploy, commit, kubectl, OpenCode"
     "speed": 1.0,
     "input_device": None,      # part of the device name or its index; None = Windows default
     "output_device": None,
@@ -224,8 +225,15 @@ class Speaker:
             return 0
         self.stop()
         gen = self.gen
+        self.speaking = True      # set now, so a caller that waits for the end does not see a gap before synthesis starts
         threading.Thread(target=self._synth, args=(gen, text), daemon=True).start()
         return len(text)
+
+    def wait_done(self, timeout=180):
+        """Block until the current speech has finished (or was stopped)."""
+        t0 = time.time()
+        while self.speaking and time.time() - t0 < timeout:
+            time.sleep(0.05)
 
     def stop(self):
         self.gen += 1
@@ -377,7 +385,8 @@ def transcribe(audio):
         return ""
     t = time.time()
     segs, _ = get_whisper().transcribe(audio, language=CFG.get("stt_language") or None, beam_size=1,
-                                       vad_filter=True, condition_on_previous_text=False)
+                                       vad_filter=True, condition_on_previous_text=False,
+                                       initial_prompt=(str(CFG.get("stt_prompt") or "").strip()[:400] or None))
     text = " ".join(s.text.strip() for s in segs).strip()
     log.info("transcribed %.1fs of audio in %.1fs: %r", len(audio) / SR, time.time() - t, text[:80])
     return text
@@ -429,7 +438,7 @@ class Handler(BaseHTTPRequestHandler):
             b = self._body()
             p = self.path
             if p == "/state":
-                for k in ("auto_speak", "language", "voice", "stt_language", "speed", "input_device", "output_device"):
+                for k in ("auto_speak", "language", "voice", "stt_language", "stt_prompt", "speed", "input_device", "output_device"):
                     if k in b:
                         CFG[k] = b[k]
                 # picking a voice also switches the speech language and the listening language (unless given)
@@ -459,6 +468,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, self._pronunciations())
             if p == "/speak":
                 n = SPEAKER.speak(str(b.get("text", "")))
+                if b.get("wait") and n:
+                    SPEAKER.wait_done()
                 return self._send(200, {"ok": True, "chars": n})
             if p == "/stop":
                 SPEAKER.stop()
@@ -469,7 +480,11 @@ class Handler(BaseHTTPRequestHandler):
                 text = transcribe(REC.stop_audio())
                 return self._send(200, {"ok": True, "text": text})
             if p == "/listen":  # until silence (used by the MCP 'listen' tool)
-                audio = REC.until_silence(max_s=float(b.get("max_s", 60)))
+                if b.get("after_speech"):          # do not record while the voice is still talking (it would hear itself)
+                    SPEAKER.wait_done()
+                    time.sleep(0.25)
+                kw = {k: float(b[k]) for k in ("silence_s", "first_s") if b.get(k) is not None}
+                audio = REC.until_silence(max_s=float(b.get("max_s", 60)), **kw)
                 return self._send(200, {"ok": True, "text": transcribe(audio)})
             if p == "/quit":
                 self._send(200, {"ok": True})

@@ -9,7 +9,7 @@ Feito e testado em **português do Brasil**, mas o idioma e a voz são configur�
 
 - **Falar**: botão acima da caixa de mensagem, ou **segure o Alt direito**, fale e solte: o texto é colado onde está o cursor.
 - **Resposta por voz**: botão **Voz: ligada/desligada**. Ligado, o OpenCode lê as respostas novas em voz alta.
-- **MCP `voice`**: ferramentas `speak`, `listen` e `voice_state`, para o próprio agente conversar por voz.
+- **MCP `voice`**: ferramentas `converse` (fala e já escuta a resposta, numa chamada só), `speak`, `listen` e `voice_state`, para o próprio agente conversar por voz.
 - **Os textos dos botões seguem o idioma do OpenCode** (inglês por padrão; português e espanhol incluídos).
 
 Voz: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)), vozes pt-BR `pf_dora`, `pm_alex` e `pm_santa`.
@@ -132,6 +132,7 @@ Arquivo `voice_config.json` na pasta de instalação, ou seja, `%USERPROFILE%\.c
   "language": "pt-br",
   "voice": "pf_dora",
   "stt_language": "pt",
+  "stt_prompt": "",
   "speed": 1.0,
   "input_device": null,
   "output_device": null,
@@ -147,6 +148,7 @@ Arquivo `voice_config.json` na pasta de instalação, ou seja, `%USERPROFILE%\.c
 
 - `language` / `voice`: idioma e voz do Kokoro. Português do Brasil: `pt-br` com `pf_dora`, `pm_alex` ou `pm_santa`.
 - `stt_language`: código de idioma do Whisper (`pt`, `en`, `es`...) ou `null` para detectar sozinho.
+- `stt_prompt`: palavras que o Whisper deve escrever certo, ex.: `"deploy, commit, kubectl, OpenCode"` (até ~400 caracteres). Ajuda com termos em inglês no meio da fala em português.
 - `input_device` / `output_device`: parte do nome do dispositivo (ex.: `"Realtek"`) ou o índice. `null` usa o padrão do Windows.
 - `hotkey.key`: `lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`, `f9` a `f12`, `capslock`. Para desligar: `"enabled": false`.
 - Reinicie o serviço depois de editar o arquivo à mão: `Invoke-RestMethod http://127.0.0.1:38217/quit -Method Post`

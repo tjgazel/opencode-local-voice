@@ -1,4 +1,4 @@
-"""MCP server (stdio) for voice: tools 'speak', 'listen' and 'voice_state'.
+"""MCP server (stdio) for voice: tools 'speak', 'listen', 'converse' and 'voice_state'.
 
 Talks to the local service (voice_service.py) and starts it, windowless, when it is not running yet.
 
@@ -73,10 +73,36 @@ def speak(text: str) -> str:
     return f"speaking ({r.get('chars', 0)} characters)"
 
 
-def listen(max_seconds: int = 60) -> str:
+def _clamp(v, lo, hi, default):
+    try:
+        return max(lo, min(hi, float(v)))
+    except (TypeError, ValueError):
+        return default
+
+
+def listen(max_seconds: int = 60, silence_seconds: float = 1.3, wait_seconds: float = 10) -> str:
     _ensure_service()
-    max_seconds = int(max_seconds)
-    r = _call("/listen", {"max_s": max_seconds}, timeout=max_seconds + 60)
+    max_seconds = int(_clamp(max_seconds, 1, 300, 60))
+    body = {"max_s": max_seconds, "silence_s": _clamp(silence_seconds, 0.3, 5, 1.3),
+            "first_s": _clamp(wait_seconds, 1, 60, 10)}
+    r = _call("/listen", body, timeout=max_seconds + 60)
+    return r.get("text", "") or "(nothing was said)"
+
+
+def converse(message: str, wait_for_response: bool = True, max_seconds: int = 60,
+             silence_seconds: float = 1.3, wait_seconds: float = 10) -> str:
+    """Say `message` aloud and, by default, listen for the answer in the same call."""
+    _ensure_service()
+    if isinstance(wait_for_response, str):
+        wait_for_response = wait_for_response.strip().lower() not in ("false", "0", "no", "")
+    if not wait_for_response:
+        r = _call("/speak", {"text": message}, timeout=200)
+        return f"spoke ({r.get('chars', 0)} characters)"
+    _call("/speak", {"text": message, "wait": True}, timeout=200)
+    max_seconds = int(_clamp(max_seconds, 1, 300, 60))
+    body = {"max_s": max_seconds, "silence_s": _clamp(silence_seconds, 0.3, 5, 1.3),
+            "first_s": _clamp(wait_seconds, 1, 60, 10), "after_speech": True}
+    r = _call("/listen", body, timeout=max_seconds + 60)
     return r.get("text", "") or "(nothing was said)"
 
 
@@ -99,7 +125,25 @@ TOOLS = {
         "description": "Listen to the microphone until the user stops talking and return what they said, "
                        "transcribed. Returns an empty result if nobody spoke. Use it to talk with the user by voice.",
         "schema": {"type": "object",
-                   "properties": {"max_seconds": {"type": "integer", "title": "Max Seconds", "default": 60}}},
+                   "properties": {"max_seconds": {"type": "integer", "title": "Max Seconds", "default": 60},
+                                  "silence_seconds": {"type": "number", "title": "Silence Seconds", "default": 1.3,
+                                                      "description": "Stop after this much silence once the user has spoken."},
+                                  "wait_seconds": {"type": "number", "title": "Wait Seconds", "default": 10,
+                                                   "description": "Give up if the user has not started talking by then."}}},
+    },
+    "converse": {
+        "fn": converse,
+        "description": "Talk with the user by voice: say the message aloud, then listen and return what they answer, "
+                       "transcribed (one call instead of speak + listen). Keep the message short and ask one thing at a "
+                       "time. Treat the returned text as the user's next message and act on it. Use wait_for_response=false "
+                       "to only speak. Returns '(nothing was said)' if the user stays silent.",
+        "schema": {"type": "object",
+                   "properties": {"message": {"type": "string", "title": "Message"},
+                                  "wait_for_response": {"type": "boolean", "title": "Wait For Response", "default": True},
+                                  "max_seconds": {"type": "integer", "title": "Max Seconds", "default": 60},
+                                  "silence_seconds": {"type": "number", "title": "Silence Seconds", "default": 1.3},
+                                  "wait_seconds": {"type": "number", "title": "Wait Seconds", "default": 10}},
+                   "required": ["message"]},
     },
     "voice_state": {
         "fn": voice_state,

@@ -10,7 +10,7 @@ but the language and voice are configurable (English, Spanish, French, Italian, 
 
 - **Talk**: a button above the message box, or **hold Right Alt**, speak and release; the transcript is pasted at your cursor.
 - **Spoken replies**: a **Voice: on/off** button. When on, OpenCode reads new replies aloud.
-- **MCP server `voice`**: tools `speak`, `listen` and `voice_state`, so the agent itself can talk to you.
+- **MCP server `voice`**: tools `converse` (say something and hear the answer in one call), `speak`, `listen` and `voice_state`, so the agent itself can talk to you.
 - **Button texts follow the OpenCode interface language** (English by default; Portuguese and Spanish included).
 
 Speech: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx).
@@ -134,6 +134,7 @@ File `local-voice\voice_config.json` in the install folder, i.e. `%USERPROFILE%\
   "language": "pt-br",
   "voice": "pf_dora",
   "stt_language": "pt",
+  "stt_prompt": "",
   "speed": 1.0,
   "input_device": null,
   "output_device": null,
@@ -150,6 +151,7 @@ File `local-voice\voice_config.json` in the install folder, i.e. `%USERPROFILE%\
 - `language` / `voice`: Kokoro language and voice. Brazilian Portuguese: `pt-br` with `pf_dora`, `pm_alex` or `pm_santa`.
   American English: `en-us` with `af_heart`, `af_bella`, `am_adam`... (see the [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md)).
 - `stt_language`: Whisper language code (`pt`, `en`, `es`, ...) or `null` to auto-detect.
+- `stt_prompt`: words Whisper should spell right, e.g. `"deploy, commit, kubectl, OpenCode"` (up to ~400 characters). Helps with English terms inside Portuguese speech.
 - `input_device` / `output_device`: part of the device name (e.g. `"Realtek"`) or its index. `null` uses the Windows default.
 - `hotkey.key`: `lalt`, `ralt`, `lctrl`, `rctrl`, `lshift`, `rshift`, `f9`–`f12`, `capslock`. Set `"enabled": false` to turn it off.
 - After editing the file by hand, restart the service: `Invoke-RestMethod http://127.0.0.1:38217/quit -Method Post`
