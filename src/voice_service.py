@@ -46,9 +46,9 @@ DEFAULTS = {
 
 # Phrases that are spoken, per language (the first two letters of "language"). Falls back to English.
 PHRASES = {
-    "en": {"code": " (code block omitted). ", "link": " link ", "path": " path ", "rest": " The rest is on screen."},
-    "pt": {"code": " (trecho de código omitido). ", "link": " link ", "path": " caminho ", "rest": " O restante está na tela."},
-    "es": {"code": " (bloque de código omitido). ", "link": " enlace ", "path": " ruta ", "rest": " El resto está en pantalla."},
+    "en": {"code": " (code block omitted). ", "link": " link ", "path": " path ", "dot": " dot ", "rest": " The rest is on screen."},
+    "pt": {"code": " (trecho de código omitido). ", "link": " link ", "path": " caminho ", "dot": " ponto ", "rest": " O restante está na tela."},
+    "es": {"code": " (bloque de código omitido). ", "link": " enlace ", "path": " ruta ", "dot": " punto ", "rest": " El resto está en pantalla."},
 }
 
 logging.basicConfig(
@@ -213,6 +213,9 @@ URL = re.compile(r"https?://\S+")
 INLINE_CODE = re.compile(r"`([^`]*)`")
 MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️]")
+# a dot glued to a word, with a letter on at least one side (file names, domains): spoken as "dot"/"ponto"/"punto".
+# Sentence ends ("end. Next") and numbers ("1.200", "0.1.4") are left alone.
+DOT_IN_NAME = re.compile(r"(?<=[^\W\d_])\.(?=\w)|(?<=\w)\.(?=[^\W\d_])")
 PATHLIKE = re.compile(r"\b[A-Za-z]:\\[^\s]+|(?:[\w.-]+/){2,}[\w.-]+")
 
 
@@ -228,6 +231,7 @@ def clean_for_speech(text, max_chars):
     t = re.sub(r"[*_~|]+", "", t)
     t = EMOJI.sub("", t)
     t = apply_pronunciations(t)
+    t = DOT_IN_NAME.sub(p["dot"], t)                        # "config.json" -> "config ponto json"
     t = re.sub(r"\s*\n\s*", ". ", t)
     t = re.sub(r"\.\s*\.", ".", t)
     t = re.sub(r"\s{2,}", " ", t).strip()
