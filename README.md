@@ -31,7 +31,7 @@ The **Talk** and **Voice** buttons sit above the message box:
 
 ![The Talk and Voice buttons above the message box](docs/images/composer-full.png)
 
-Under **Settings → Preferences**, the **Local Voice** section at the bottom of the page has the voice select, the **Start / Stop / Restart** buttons for the voice service, the **Port** field and the **Plugin version** row with the update check:
+Under **Settings → Preferences**, the **Local Voice** section at the bottom of the page has the voice select, the **Speaking speed** field (0.5 to 2.0, with a **Hear** button), the **Start / Stop / Restart** buttons for the voice service, the **Port** field and the **Plugin version** row with the update check:
 
 ![The Local Voice section in Preferences: voice, service buttons, port, pronunciation and plugin version](docs/images/settings-voice.png)
 
@@ -153,6 +153,7 @@ File `local-voice\voice_config.json` in the install folder, i.e. `%USERPROFILE%\
 
 - `language` / `voice`: Kokoro language and voice. Brazilian Portuguese: `pt-br` with `pf_dora`, `pm_alex` or `pm_santa`.
   American English: `en-us` with `af_heart`, `af_bella`, `am_adam`... (see the [Kokoro voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md)).
+- `speed`: how fast the voice talks, from `0.5` to `2.0` (`1.0` is normal; `1.1` to `1.25` sounds natural; Kokoro rejects anything outside that range). Easiest in **Settings → Preferences → Local Voice → Speaking speed** or with `/voice speed 1.2`; it applies to the next thing the voice says, no restart.
 - `stt_language`: Whisper language code (`pt`, `en`, `es`, ...) or `null` to auto-detect.
 - `stt_prompt`: words Whisper should spell right, e.g. `"deploy, commit, kubectl, OpenCode"` (up to ~400 characters). Helps with English terms inside Portuguese speech.
 - `stt_corrections`: fixes applied to what you said, e.g. `{"cubernetes": "kubernetes"}`. Whole words, any case; the mirror image of `pronunciations`.
@@ -203,6 +204,7 @@ The Desktop has a settings page; the terminal UI (the `opencode` CLI) does not. 
 | `/voice server port 38300` | Change the service port |
 | `/voice replies on` / `off` | Spoken replies on or off |
 | `/voice silence` | Stop speaking right now (replies stay on) |
+| `/voice speed` / `/voice speed 1.2` | Show / set the speaking speed (0.5 to 2.0, 1.0 is normal) |
 | `/voice voice list` / `/voice voice set pm_alex` | Show / switch the voice |
 | `/voice pronunciation list` | Your own pronunciations |
 | `/voice pronunciation add deploy diplói` | Add one (use "double quotes" around a phrase); `remove <word>` takes it out, `hear <text>` says a text out loud |

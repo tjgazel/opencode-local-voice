@@ -193,10 +193,10 @@ def status():
     st = mine()
     if st:
         out.update(running=True, replies="on" if st.get("auto_speak") else "off", voice=st.get("voice"),
-                   speaking=bool(st.get("speaking")))
+                   speed=st.get("speed"), speaking=bool(st.get("speaking")))
     else:
         cfg = load_cfg()
-        out.update(replies="on" if cfg.get("auto_speak") else "off", voice=cfg.get("voice"))
+        out.update(replies="on" if cfg.get("auto_speak") else "off", voice=cfg.get("voice"), speed=cfg.get("speed"))
     return out
 
 
@@ -256,6 +256,29 @@ def voice(name=None):
     return {"ok": True, "voice": name}
 
 
+def speed(value=None):
+    """Speaking speed (Kokoro accepts 0.5 to 2.0). Applies at once when the service runs, otherwise it is saved."""
+    cfg = load_cfg()
+    if value is None:
+        return {"ok": True, "speed": (mine() or cfg).get("speed", 1.0)}
+    try:
+        n = round(float(str(value).replace(",", ".")), 2)
+    except ValueError:
+        n = 0.0
+    if not 0.5 <= n <= 2.0:
+        return {"ok": False, "error": "the speed must be a number from 0.5 to 2.0 (1.0 is normal)"}
+    if mine():
+        try:
+            call("/state", {"speed": n}, timeout=5)
+        except Exception as e:
+            return {"ok": False, "error": f"the service did not answer: {e}"}
+        return {"ok": True, "speed": n, "running": True}
+    cfg["speed"] = n
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    return {"ok": True, "speed": n, "running": False, "note": "saved; it applies when the service starts"}
+
+
 def pronunciation(args):
     """Your own respellings (Settings > Local Voice > Pronunciation): list | add <word> <how to say it> | remove <word> | hear <text>."""
     sub = args[0].lower() if args else "list"
@@ -294,7 +317,7 @@ def update(args):
     return subprocess.run([sys.executable, os.path.join(BASE, "voice_update.py")] + args).returncode
 
 
-USAGE = ("usage: voice status | voice server start|stop|restart|port <n> | voice replies on|off | voice silence | "
+USAGE = ("usage: voice status | voice server start|stop|restart|port <n> | voice replies on|off | voice silence | voice speed [0.5-2.0] | "
          "voice pronunciation list|add <word> <how>|remove <word>|hear <text> | "
          "voice voice [list|set <id>] | voice plugin check|update [vX.Y.Z]")
 
@@ -346,6 +369,8 @@ def main():
         out = voice(argv[1] if len(argv) > 1 else None)
     elif cmd == "voices":
         out = voices()
+    elif cmd == "speed":
+        out = speed(argv[1] if len(argv) > 1 else None)
     elif cmd in ("silence", "hush"):
         out = silence()
     elif cmd in ("pronunciation", "pron"):

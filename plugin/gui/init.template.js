@@ -48,6 +48,10 @@ const TEXTS = {
     "settings.restart": "Restart",
     "settings.port": "Port",
     "settings.port.desc": "Local port of the voice service (1024 to 65535). Change it if another program uses this one; the service restarts.",
+    "settings.speed": "Speaking speed",
+    "settings.speed.desc": "How fast the voice talks, from 0.5 to 2.0 (1.0 is normal; 1.1 to 1.25 sounds natural). Applies to the next thing it says.",
+    "settings.speed.keywords": "speed rate fast slow velocity tempo",
+    "settings.speed.sample": "Hello! This is how I sound at this speed.",
     "settings.apply": "Apply",
     "settings.update": "Plugin version",
     "settings.update.installed": "Installed:",
@@ -78,6 +82,7 @@ const TEXTS = {
     "toast.updatefail": "Could not update the plugin. See update.log in the install folder.",
     "toast.updatenet": "Could not reach GitHub. Check your connection.",
     "toast.badport": "The port must be a number from 1024 to 65535.",
+    "toast.badspeed": "The speed must be a number from 0.5 to 2.0.",
     "toast.portfail": "Could not change the port. It may be in use by another program.",
     "toast.title": "Local Voice",
     "toast.nostart": "Could not start the voice service. See voice.log in the install folder.",
@@ -114,6 +119,10 @@ const TEXTS = {
     "settings.restart": "Reiniciar",
     "settings.port": "Porta",
     "settings.port.desc": "Porta local do serviço de voz (1024 a 65535). Troque se outro programa usar esta; o serviço reinicia.",
+    "settings.speed": "Velocidade da fala",
+    "settings.speed.desc": "Quão rápido a voz fala, de 0,5 a 2,0 (1,0 é o normal; de 1,1 a 1,25 soa natural). Vale para a próxima fala.",
+    "settings.speed.keywords": "velocidade fala rápido devagar ritmo speed",
+    "settings.speed.sample": "Olá! É assim que eu soo nesta velocidade.",
     "settings.apply": "Aplicar",
     "settings.update": "Versão do plugin",
     "settings.update.installed": "Instalada:",
@@ -144,6 +153,7 @@ const TEXTS = {
     "toast.updatefail": "Não foi possível atualizar o plugin. Veja o update.log na pasta de instalação.",
     "toast.updatenet": "Não foi possível acessar o GitHub. Verifique a conexão.",
     "toast.badport": "A porta deve ser um número de 1024 a 65535.",
+    "toast.badspeed": "A velocidade deve ser um número de 0,5 a 2,0.",
     "toast.portfail": "Não consegui trocar a porta. Ela pode estar em uso por outro programa.",
     "toast.title": "Voz local",
     "toast.nostart": "Não consegui iniciar o serviço de voz. Veja voice.log na pasta de instalação.",
@@ -180,6 +190,10 @@ const TEXTS = {
     "settings.restart": "Reiniciar",
     "settings.port": "Puerto",
     "settings.port.desc": "Puerto local del servicio de voz (1024 a 65535). Cámbialo si otro programa usa este; el servicio se reinicia.",
+    "settings.speed": "Velocidad del habla",
+    "settings.speed.desc": "Qué tan rápido habla la voz, de 0,5 a 2,0 (1,0 es lo normal; de 1,1 a 1,25 suena natural). Se aplica a lo siguiente que diga.",
+    "settings.speed.keywords": "velocidad habla rápido lento ritmo speed",
+    "settings.speed.sample": "¡Hola! Así sueno a esta velocidad.",
     "settings.apply": "Aplicar",
     "settings.update": "Versión del plugin",
     "settings.update.installed": "Instalada:",
@@ -210,6 +224,7 @@ const TEXTS = {
     "toast.updatefail": "No se pudo actualizar el plugin. Mira update.log en la carpeta de instalación.",
     "toast.updatenet": "No se pudo acceder a GitHub. Revisa la conexión.",
     "toast.badport": "El puerto debe ser un número de 1024 a 65535.",
+    "toast.badspeed": "La velocidad debe ser un número de 0,5 a 2,0.",
     "toast.portfail": "No se pudo cambiar el puerto. Puede estar en uso por otro programa.",
     "toast.title": "Voz local",
     "toast.nostart": "No se pudo iniciar el servicio de voz. Mira voice.log en la carpeta de instalación.",
@@ -255,7 +270,7 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   // cached state (the truth lives in the service)
-  let st = { online: false, autoSpeak: false, speaking: false, recording: false, voice: "" }
+  let st = { online: false, autoSpeak: false, speaking: false, recording: false, voice: "", speed: 1 }
   let voices = null // [{id, language, gender}] once fetched from the service
   let settingsContribution = null
   let busy = "" // "", "transcribing", "starting"
@@ -379,6 +394,19 @@ module.exports = plugin.defineWindow((ctx) => {
     if (!text) return
     await api("POST", "/speak", { text }, 10)
   }
+  // ---- speaking speed: 0.5 to 2.0 (what Kokoro accepts), applied by the service at once
+  const speedEditor = ctx.CreateEditor("1.0")
+  let speedShown = false
+  const applySpeed = async (text, thenHear) => {
+    const n = parseFloat(String(text).trim().replace(",", "."))
+    if (!(n >= 0.5 && n <= 2.0)) { Toast.Error(tr("toast.title"), tr("toast.badspeed")); return }
+    const r = await api("POST", "/state", { speed: n }, 5)
+    if (!(r.ok && r.json)) { Toast.Error(tr("toast.title"), tr("toast.badspeed")); return }
+    speedEditor.SetText(String(Number(r.json.speed)))
+    await refreshState()
+    if (settingsContribution) settingsContribution.Refresh()
+    if (thenHear) await hear(tr("settings.speed.sample"))
+  }
   const pronRows = () => {
     const rows = [ui.settingsRow(
       {
@@ -490,10 +518,11 @@ module.exports = plugin.defineWindow((ctx) => {
     const r = await api("GET", "/state", undefined, 3)
     const prev = JSON.stringify(st)
     if (r.ok && r.json) {
-      st = { online: true, autoSpeak: !!r.json.auto_speak, speaking: !!r.json.speaking, recording: !!r.json.recording, voice: r.json.voice || "" }
+      st = { online: true, autoSpeak: !!r.json.auto_speak, speaking: !!r.json.speaking, recording: !!r.json.recording, voice: r.json.voice || "", speed: Number(r.json.speed) || 1 }
     } else {
-      st = { online: false, autoSpeak: false, speaking: false, recording: false, voice: "" }
+      st = { online: false, autoSpeak: false, speaking: false, recording: false, voice: "", speed: st.speed }
     }
+    if (st.online && !speedShown) { speedEditor.SetText(String(st.speed)); speedShown = true } // show the saved speed once
     if (JSON.stringify(st) !== prev) touch()
   }
 
@@ -664,6 +693,7 @@ module.exports = plugin.defineWindow((ctx) => {
       page: "general",
       entries: [
         { id: "voice", title: tr("settings.voice"), description: tr("settings.voice.desc"), keywords: tr("settings.voice.keywords") },
+        { id: "speed", title: tr("settings.speed"), description: tr("settings.speed.desc"), keywords: tr("settings.speed.keywords") },
         { id: "pron", title: tr("settings.pron"), description: tr("settings.pron.desc"), keywords: "pronunciation pronúncia pronunciación words palavras dictionary dicionário keywords" },
         { id: "update", title: tr("settings.update"), description: tr("settings.update.desc"), keywords: "update upgrade version release github atualizar versão actualizar" },
       ],
@@ -680,6 +710,14 @@ module.exports = plugin.defineWindow((ctx) => {
               options: (voices || []).map((v) => ({ value: v.id, label: voiceLabel(v) })),
               onChange: (ev) => { chooseVoice(ev.value) },
             })
+          ),
+          ui.settingsRow(
+            { id: "speed", title: tr("settings.speed"), description: tr("settings.speed.desc") },
+            ui.row({ gap: 8 }, [
+              ui.field({ editor: speedEditor, size: "small", w: 70, disabled: !st.online, onSubmit: (ev) => { applySpeed(ev.text, true) } }),
+              ui.button({ text: tr("settings.apply"), size: "small", disabled: !st.online, onPress: () => { applySpeed(speedEditor.Text(), false) } }),
+              ui.button({ text: tr("settings.pron.hear"), size: "small", disabled: !st.online, onPress: () => { applySpeed(speedEditor.Text(), true) } }),
+            ])
           ),
           ui.settingsRow(
             {

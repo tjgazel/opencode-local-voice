@@ -4,7 +4,7 @@
 //
 // It gives the CLI what the Desktop has in Settings > Local Voice: the voice service (start, stop, restart, port),
 // spoken replies, the voice, your own pronunciations and plugin updates. Type  /voice  and what you want:
-//   /voice status | server start|stop|restart|port <n> | replies on|off | silence | voice list|set <id>
+//   /voice status | server start|stop|restart|port <n> | replies on|off | silence | speed [0.5-2.0] | voice list|set <id>
 //   /voice pronunciation list|add <word> <how it sounds>|remove <word>|hear <text> | plugin check|update
 // Each one runs voice_ctl.py from the install folder and shows the answer as a toast. Needs Bun (the CLI finds it).
 import { Plugin } from "@opencode/plugin/tui"
@@ -22,8 +22,8 @@ const PT = /^pt/i.test(lang)
 const T = (en: string, pt: string) => (PT ? pt : en)
 
 const USAGE = T(
-  "/voice status | server start|stop|restart|port <n> | replies on|off | silence | voice list|set <id> | pronunciation list|add|remove|hear | plugin check|update",
-  "/voice status | server start|stop|restart|port <n> | replies on|off | silence | voice list|set <id> | pronunciation list|add|remove|hear | plugin check|update",
+  "/voice status | server start|stop|restart|port <n> | replies on|off | silence | speed [0.5-2.0] | voice list|set <id> | pronunciation list|add|remove|hear | plugin check|update",
+  "/voice status | server start|stop|restart|port <n> | replies on|off | silence | speed [0.5-2.0] | voice list|set <id> | pronunciation list|add|remove|hear | plugin check|update",
 )
 
 type Result = { code: number; out: string; err: string }
@@ -93,6 +93,7 @@ function describe(args: string[], r: Result): { ok: boolean; message: string } {
     return { ok: true, message: T(`Voice service running on port ${j.port}.`, `Serviço de voz rodando na porta ${j.port}.`) }
   }
   if (a === "replies") return { ok: true, message: T("Spoken replies: ", "Respostas por voz: ") + (j.replies === "on" ? T("on", "ligadas") : T("off", "desligadas")) }
+  if (a === "speed") return { ok: true, message: T("Speaking speed: ", "Velocidade da fala: ") + j.speed + (j.speed === 1 ? T(" (normal)", " (normal)") : "") }
   if (a === "silence") return { ok: true, message: T("Stopped speaking.", "Parei de falar.") }
   if (a === "voice") {
     if (b === "list") {

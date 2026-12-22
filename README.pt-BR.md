@@ -30,7 +30,7 @@ Os botões **Falar** e **Voz** ficam acima da caixa de mensagem (na imagem, com 
 
 ![Os botões Talk e Voice acima da caixa de mensagem](docs/images/composer-full.png)
 
-Em **Configurações → Preferências**, a seção **Voz local** no fim da página tem o seletor de voz, os botões **Iniciar / Parar / Reiniciar** do serviço de voz, o campo **Porta** e a linha **Versão do plugin** com a verificação de atualizações (na imagem, em inglês):
+Em **Configurações → Preferências**, a seção **Voz local** no fim da página tem o seletor de voz, o campo **Velocidade da fala** (de 0,5 a 2,0, com botão **Ouvir**), os botões **Iniciar / Parar / Reiniciar** do serviço de voz, o campo **Porta** e a linha **Versão do plugin** com a verificação de atualizações (na imagem, em inglês):
 
 ![A seção Local Voice em Preferências: voz, botões do serviço, porta, pronúncia e versão do plugin](docs/images/settings-voice.png)
 
@@ -150,6 +150,7 @@ Arquivo `voice_config.json` na pasta de instalação, ou seja, `%USERPROFILE%\.c
   Com voz em português, termos técnicos comuns em inglês (deploy, commit, push, branch, GitHub, API...) já têm uma grafia embutida; são aproximações feitas de ouvido, então corrija as que soarem estranhas.
 
 - `language` / `voice`: idioma e voz do Kokoro. Português do Brasil: `pt-br` com `pf_dora`, `pm_alex` ou `pm_santa`.
+- `speed`: quão rápido a voz fala, de `0.5` a `2.0` (`1.0` é o normal; de `1.1` a `1.25` soa natural; o Kokoro recusa valores fora dessa faixa). O jeito fácil é em **Configurações → Preferências → Voz local → Velocidade da fala** ou com `/voice speed 1.2`; vale na próxima fala, sem reiniciar.
 - `stt_language`: código de idioma do Whisper (`pt`, `en`, `es`...) ou `null` para detectar sozinho.
 - `stt_prompt`: palavras que o Whisper deve escrever certo, ex.: `"deploy, commit, kubectl, OpenCode"` (até ~400 caracteres). Ajuda com termos em inglês no meio da fala em português.
 - `stt_corrections`: correções aplicadas ao que você falou, ex.: `{"cubernetes": "kubernetes"}`. Palavras inteiras, maiúsculas ou minúsculas; é o espelho de `pronunciations`.
@@ -192,6 +193,7 @@ O Desktop tem uma tela de configurações; a interface de terminal (a CLI `openc
 | `/voice server port 38300` | Troca a porta do serviço |
 | `/voice replies on` / `off` | Liga ou desliga as respostas por voz |
 | `/voice silence` | Para de falar agora (as respostas continuam ligadas) |
+| `/voice speed` / `/voice speed 1.2` | Mostra / muda a velocidade da fala (0,5 a 2,0; 1,0 é o normal) |
 | `/voice voice list` / `/voice voice set pm_alex` | Mostra / troca a voz |
 | `/voice pronunciation list` | Suas pronúncias |
 | `/voice pronunciation add deploy diplói` | Adiciona uma (use "aspas duplas" em volta de uma frase); `remove <palavra>` tira, `hear <texto>` fala um texto em voz alta |

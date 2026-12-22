@@ -539,6 +539,14 @@ class Handler(BaseHTTPRequestHandler):
             b = self._body()
             p = self.path
             if p == "/state":
+                if "speed" in b:                  # Kokoro only accepts 0.5 to 2.0
+                    try:
+                        sp = float(b["speed"])
+                    except (TypeError, ValueError):
+                        sp = 0.0
+                    if not 0.5 <= sp <= 2.0:
+                        return self._send(400, {"ok": False, "error": "speed must be a number from 0.5 to 2.0"})
+                    b["speed"] = round(sp, 2)
                 for k in ("auto_speak", "language", "voice", "stt_language", "stt_prompt", "stt_corrections", "save_audio", "vad", "speed", "input_device", "output_device"):
                     if k in b:
                         CFG[k] = b[k]
