@@ -8,12 +8,12 @@ Conversa por voz com o **OpenCode Desktop**, **100% local e na CPU**: não usa a
 Feito e testado em **português do Brasil**, mas o idioma e a voz são configuráveis.
 
 - **Falar**: botão acima da caixa de mensagem, ou **segure o Alt direito**, fale e solte: o texto é colado onde está o cursor.
-- **Resposta por voz**: botão **Voz: ligada/desligada**. Ligado, o OpenCode lê as respostas novas em voz alta.
+- **Resposta por voz**: botão **Voz: ligada/desligada**. Ligado, o OpenCode lê as respostas novas em voz alta, na **velocidade da fala** que você escolher (0,5 a 2,0).
 - **MCP `voice`**: ferramentas `converse` (fala e já escuta a resposta, numa chamada só), `speak`, `listen` e `voice_state`, para o próprio agente conversar por voz.
 - **Os textos dos botões seguem o idioma do OpenCode** (inglês por padrão; português e espanhol incluídos).
 
 Voz: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)), vozes pt-BR `pf_dora`, `pm_alex` e `pm_santa`.
-Reconhecimento: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (modelo `small`, int8).
+Reconhecimento: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (modelo `small`, int8). O fim da sua fala é achado com o detector de fala [Silero VAD](https://github.com/snakers4/silero-vad), que já vem com ele.
 
 > **Projeto experimental e independente.** Não tem relação com o OpenCode nem com a Anomaly.
 > O plugin usa a API de plugins de GUI do OpenCode Desktop, que é experimental e pode mudar.
@@ -21,7 +21,7 @@ Reconhecimento: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (mod
 
 ## Funciona no CLI do OpenCode?
 
-Em parte. O **servidor MCP** (`speak` / `listen`, para o agente conversar por voz), o **atalho de segurar para falar** (cola onde estiver o foco, inclusive no terminal) e os **comandos de barra `/voice`** (serviço, respostas por voz, voz, pronúncias, atualização: veja [abaixo](#comandos-de-barra-no-terminal-do-opencode-cli))
+Em parte. O **servidor MCP** (`converse`, `speak` / `listen`, para o agente conversar por voz), o **atalho de segurar para falar** (cola onde estiver o foco, inclusive no terminal) e os **comandos de barra `/voice`** (serviço, respostas por voz, velocidade da fala, voz, pronúncias, atualização: veja [abaixo](#comandos-de-barra-no-terminal-do-opencode-cli))
 funcionam com o CLI. Os **botões** e a **leitura automática das respostas** fazem parte do plugin do Desktop, então exigem o OpenCode Desktop.
 
 ## Como fica
@@ -166,9 +166,9 @@ Arquivo `voice_config.json` na pasta de instalação, ou seja, `%USERPROFILE%\.c
 ## Como funciona
 
 ```
-OpenCode Desktop ── plugin "Local Voice" (botões) ─┐
-OpenCode (agente) ── MCP "voice" (speak/listen) ───┼─► serviço local  127.0.0.1:38217
-Alt direito (atalho global) ───────────────────────┘      Kokoro (fala) + faster-whisper (escuta), na CPU
+OpenCode Desktop ── plugin "Local Voice" (botões) ────────┐
+OpenCode (agente) ── MCP "voice" (converse/speak/listen) ─┼─► serviço local  127.0.0.1:38217
+Alt direito (atalho global) ──────────────────────────────┘      Kokoro (fala) + faster-whisper (escuta), na CPU
 ```
 
 O serviço escuta **somente em 127.0.0.1**. Nada é enviado para fora; a internet só é usada na instalação, para baixar os modelos.
@@ -179,6 +179,9 @@ O log é o `voice.log` na pasta de instalação.
 - **Botões não aparecem**: confirme a aprovação em Settings → Extensions → Plugins e reabra o Desktop. Em sessão nova só aparecem após a primeira mensagem.
 - **Atalho não grava**: veja o `voice.log` (cada etapa do atalho é registrada). Apps abertos como administrador podem bloquear o atalho global.
 - **Microfone errado**: ajuste `input_device` no `voice_config.json`.
+- **Uma palavra é lida errado**: ensine em **Configurações → Preferências → Voz local → Pronúncia** ou com `/voice pronunciation add <palavra> <como soa>` (veja as regras em [Configuração](#configuração)).
+- **Uma palavra é ouvida errado**: coloque no `stt_prompt` (o Whisper passa a escrevê-la certo) ou corrija depois com `stt_corrections`. Ligue `save_audio` para guardar as últimas gravações e ouvir o que foi captado de verdade.
+- **Ele corta a sua fala, ou nunca para de ouvir**: o fim da fala é achado por um detector de fala (`"vad": true`). Numa sala muito barulhenta tente `"vad": false`, e no `listen` / `converse` o agente pode passar um `silence_seconds` maior.
 - **Voz travada ou muda**: abra **Configurações → Preferências → Voz local** e clique em **Reiniciar**. Se o serviço travar e não responder, o Reiniciar encerra o processo e o inicia de novo.
   O mesmo no terminal do OpenCode (CLI): `/voice server restart` (também `start`, `stop`), veja [Comandos de barra](#comandos-de-barra-no-terminal-do-opencode-cli).
 - **Porta ocupada**: o serviço escuta na 38217 por padrão. Se outro programa usar essa porta, digite outra (1024 a 65535) em **Configurações → Preferências → Voz local → Porta** e clique em **Aplicar**.
@@ -234,6 +237,6 @@ O modelo Whisper fica no cache do Hugging Face; `-RemoveWhisperCache` também o 
 ## Créditos e licenças
 
 Este repositório: MIT. Os modelos e bibliotecas têm licenças próprias (confira antes de redistribuir):
-Kokoro-82M (hexgrad), kokoro-onnx (thewh1teagle), faster-whisper (SYSTRAN) e Whisper (OpenAI).
+Kokoro-82M (hexgrad), kokoro-onnx (thewh1teagle), faster-whisper (SYSTRAN), Whisper (OpenAI) e Silero VAD (snakers4, MIT; vem junto com o faster-whisper).
 Parte das grafias embutidas em português do Brasil vem do [tts-ptbr](https://github.com/peterwkdev-creator/tts-ptbr) (MIT) e do [dizione-ptbr](https://github.com/SemFence/dizione-ptbr) (Apache-2.0); ainda não foram conferidas de ouvido.
 Os modelos não estão neste repositório: são baixados das fontes originais durante a instalação.

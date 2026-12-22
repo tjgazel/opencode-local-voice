@@ -9,12 +9,12 @@ no GPU use, and no audio leaves your computer. Built and tested with **Brazilian
 but the language and voice are configurable (English, Spanish, French, Italian, Japanese, Chinese and Hindi voices come with Kokoro).
 
 - **Talk**: a button above the message box, or **hold Right Alt**, speak and release; the transcript is pasted at your cursor.
-- **Spoken replies**: a **Voice: on/off** button. When on, OpenCode reads new replies aloud.
+- **Spoken replies**: a **Voice: on/off** button. When on, OpenCode reads new replies aloud, at the **speaking speed** you choose (0.5 to 2.0).
 - **MCP server `voice`**: tools `converse` (say something and hear the answer in one call), `speak`, `listen` and `voice_state`, so the agent itself can talk to you.
 - **Button texts follow the OpenCode interface language** (English by default; Portuguese and Spanish included).
 
 Speech: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx).
-Recognition: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (`small` model, int8).
+Recognition: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (`small` model, int8). The end of your speech is found with the [Silero VAD](https://github.com/snakers4/silero-vad) speech detector that ships with it.
 
 > **Experimental and unaffiliated.** This project is not related to OpenCode or Anomaly.
 > The plugin uses OpenCode Desktop's GUI plugin API, which is experimental and may change.
@@ -22,7 +22,7 @@ Recognition: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (`small
 
 ## Works with the OpenCode CLI too?
 
-Partly. The **MCP server** (`speak` / `listen`, so the agent can talk to you), the **hold-to-talk hotkey** (pastes into whatever has focus, terminal included) and the **`/voice` slash commands** (service, spoken replies, voice, pronunciations, updates: see [below](#slash-commands-in-the-opencode-terminal-cli))
+Partly. The **MCP server** (`converse`, `speak` / `listen`, so the agent can talk to you), the **hold-to-talk hotkey** (pastes into whatever has focus, terminal included) and the **`/voice` slash commands** (service, spoken replies, speaking speed, voice, pronunciations, updates: see [below](#slash-commands-in-the-opencode-terminal-cli))
 work with the CLI. The **buttons** and the **automatic reading of replies** are part of the Desktop plugin, so they need OpenCode Desktop.
 
 ## What it looks like
@@ -171,9 +171,9 @@ Example for English: `"language": "en-us", "voice": "af_heart", "stt_language": 
 ## How it works
 
 ```
-OpenCode Desktop ── "Local Voice" plugin (buttons) ─┐
-OpenCode agent ───── MCP "voice" (speak/listen) ────┼─► local service  127.0.0.1:38217
-Right Alt (global hotkey) ──────────────────────────┘      Kokoro (speech) + faster-whisper (listening), CPU only
+OpenCode Desktop ── "Local Voice" plugin (buttons) ───────┐
+OpenCode agent ───── MCP "voice" (converse/speak/listen) ─┼─► local service  127.0.0.1:38217
+Right Alt (global hotkey) ────────────────────────────────┘      Kokoro (speech) + faster-whisper (listening), CPU only
 ```
 
 The service listens on **127.0.0.1 only**. Nothing is sent out; the internet is used only during installation to download models.
@@ -184,6 +184,9 @@ The log is `voice.log` in the install folder.
 - **Buttons missing**: check the approval under Settings → Extensions → Plugins and restart the Desktop. In a brand-new session they show up after the first message.
 - **Hotkey does not record**: read `voice.log` (every hotkey step is logged). Apps running as administrator can block a global hotkey.
 - **Wrong microphone**: set `input_device` in `voice_config.json`.
+- **A word is read badly**: teach it in **Settings → Preferences → Local Voice → Pronunciation** or with `/voice pronunciation add <word> <how it sounds>` (see the rules under [Configuration](#configuration)).
+- **A word is misheard**: add it to `stt_prompt` (so Whisper spells it right) or fix it afterwards with `stt_corrections`. Turn `save_audio` on to keep the last recordings and listen to what was actually captured.
+- **It cuts you off, or never stops listening**: the end of speech is found with a speech detector (`"vad": true`). With a very noisy room try `"vad": false`, and in `listen` / `converse` the agent can pass a longer `silence_seconds`.
 - **Voice stuck or silent**: open **Settings → Preferences → Local Voice** and click **Restart**. If the service hangs and does not answer, Restart ends the process and starts it again.
   The same in the OpenCode terminal (CLI): `/voice server restart` (also `start`, `stop`), see [Slash commands](#slash-commands-in-the-opencode-terminal-cli).
 - **Port in use**: the service listens on 38217 by default. If another program has that port, type another one (1024 to 65535) under **Settings → Preferences → Local Voice → Port** and click **Apply**.
@@ -245,6 +248,6 @@ The Whisper model stays in the Hugging Face cache; add `-RemoveWhisperCache` to 
 ## Credits and licenses
 
 This repository is MIT-licensed. The models and libraries have their own licenses; check them before redistributing:
-Kokoro-82M (hexgrad), kokoro-onnx (thewh1teagle), faster-whisper (SYSTRAN) and Whisper (OpenAI).
+Kokoro-82M (hexgrad), kokoro-onnx (thewh1teagle), faster-whisper (SYSTRAN), Whisper (OpenAI) and Silero VAD (snakers4, MIT; it comes bundled with faster-whisper).
 Some of the built-in Brazilian Portuguese respellings come from [tts-ptbr](https://github.com/peterwkdev-creator/tts-ptbr) (MIT) and [dizione-ptbr](https://github.com/SemFence/dizione-ptbr) (Apache-2.0).
 The models are **not** in this repository: they are downloaded from their original sources during installation.
