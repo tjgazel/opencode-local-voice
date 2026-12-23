@@ -119,7 +119,10 @@ def get_kokoro():
         if _kokoro is None:
             from kokoro_onnx import Kokoro
             t = time.time()
-            _kokoro = Kokoro(os.path.join(BASE, "kokoro-v1.0.onnx"), os.path.join(BASE, "voices-v1.0.bin"))
+            model = os.path.join(BASE, "kokoro-v1.0.int8.onnx")      # 92 MB; installs from before 0.2.1 have the 325 MB one
+            if not os.path.exists(model):
+                model = os.path.join(BASE, "kokoro-v1.0.onnx")
+            _kokoro = Kokoro(model, os.path.join(BASE, "voices-v1.0.bin"))
             log.info("Kokoro loaded in %.1fs", time.time() - t)
         return _kokoro
 

@@ -42,7 +42,7 @@ Em **Configurações → Preferências**, a seção **Voz local** no fim da pág
 - Só no Linux: PortAudio (`libportaudio2`), mais `xdotool` e `xclip` para colar no X11 (`wl-clipboard` e `wtype` no Wayland)
 - Só no macOS: Python do Homebrew ou do python.org. O macOS pede acesso ao **Microfone** e, para o atalho e a colagem, **Acessibilidade** e **Monitoramento de Entrada** (Ajustes do Sistema → Privacidade e Segurança). A tecla "Alt direito" é a tecla **Option direita**.
 - Um microfone e alto-falantes
-- Cerca de **1,5 GB** de disco e internet na instalação (modelos)
+- Cerca de **1,2 GB** de disco e internet na instalação (modelos)
 
 ## Instalação
 
@@ -59,7 +59,7 @@ cd opencode-local-voice
 O instalador:
 1. cria uma pasta `local-voice` ao lado do seu `opencode.json`, ou seja, `%USERPROFILE%\.config\opencode\local-voice` (Linux: `~/.config/opencode/local-voice`),
    com um ambiente Python isolado, e instala os pacotes. Tudo fica nessa pasta única (scripts, plugin, configuração, log, modelos e o ambiente Python);
-2. baixa os modelos: Kokoro (~337 MB, do repositório `kokoro-onnx` no GitHub) e Whisper `small` (~460 MB, do Hugging Face);
+2. baixa os modelos: Kokoro (o modelo int8 de ~92 MB, do repositório `kokoro-onnx` no GitHub) e Whisper `small` (~460 MB, do Hugging Face);
 3. registra o MCP `voice` e o plugin no `opencode.json` global (`%USERPROFILE%\.config\opencode\opencode.json`), com **backup** antes;
 4. não altera mais nada no sistema.
 

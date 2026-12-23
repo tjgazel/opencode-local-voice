@@ -125,7 +125,7 @@ fi
 # ---- 6. Models
 if [ "$MODELS" = 1 ]; then
   BASE_URL="https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
-  for f in kokoro-v1.0.onnx voices-v1.0.bin; do
+  for f in kokoro-v1.0.int8.onnx voices-v1.0.bin; do
     if [ ! -f "$INSTALL_DIR/$f" ]; then
       say "Downloading $f (Kokoro voice model)"
       if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o "$INSTALL_DIR/$f" "$BASE_URL/$f"
@@ -133,15 +133,19 @@ if [ "$MODELS" = 1 ]; then
       else die "Neither curl nor wget found."; fi
     fi
   done
+  # the full-size model (325 MB) from older versions is no longer needed once the int8 one (92 MB) is in place
+  if [ -f "$INSTALL_DIR/kokoro-v1.0.int8.onnx" ] && [ -f "$INSTALL_DIR/kokoro-v1.0.onnx" ]; then
+    rm -f "$INSTALL_DIR/kokoro-v1.0.onnx" && say "Removed the old full-size Kokoro model (kokoro-v1.0.onnx)"
+  fi
   WM="${WHISPER:-small}"
   say "Downloading the Whisper '$WM' speech-recognition model (first time only; 'small' is about 460 MB)"
   "$VPY" -c "import sys; from faster_whisper import WhisperModel; WhisperModel(sys.argv[1], device='cpu', compute_type='int8'); print('ok')" "$WM" \
     || warn "Could not download Whisper now; it will try again on first use."
 else
-  if [ -f "$INSTALL_DIR/kokoro-v1.0.onnx" ] && [ -f "$INSTALL_DIR/voices-v1.0.bin" ]; then
+  if { [ -f "$INSTALL_DIR/kokoro-v1.0.int8.onnx" ] || [ -f "$INSTALL_DIR/kokoro-v1.0.onnx" ]; } && [ -f "$INSTALL_DIR/voices-v1.0.bin" ]; then
     say "Models already in place (skipped the download)"
   else
-    warn "Models not downloaded (--skip-models). Put kokoro-v1.0.onnx and voices-v1.0.bin in $INSTALL_DIR before using it."
+    warn "Models not downloaded (--skip-models). Put kokoro-v1.0.int8.onnx and voices-v1.0.bin in $INSTALL_DIR before using it."
   fi
 fi
 

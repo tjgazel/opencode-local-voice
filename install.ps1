@@ -100,19 +100,23 @@ if ((-not $NoRegister) -or (Test-Path $cliPlugin)) {
 # ---- 4. Models
 if (-not $SkipModels) {
     $base = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
-    foreach ($f in @("kokoro-v1.0.onnx", "voices-v1.0.bin")) {
+    foreach ($f in @("kokoro-v1.0.int8.onnx", "voices-v1.0.bin")) {
         $out = Join-Path $InstallDir $f
         if (-not (Test-Path $out)) {
             Say "Downloading $f (Kokoro voice model)"
             Invoke-WebRequest "$base/$f" -OutFile $out -UseBasicParsing
         }
     }
+    # the full-size model (325 MB) from older versions is no longer needed once the int8 one (92 MB) is in place
+    $old = Join-Path $InstallDir "kokoro-v1.0.onnx"
+    if ((Test-Path (Join-Path $InstallDir "kokoro-v1.0.int8.onnx")) -and (Test-Path $old)) { Remove-Item $old -Force; Say "Removed the old full-size Kokoro model (kokoro-v1.0.onnx)" }
     $wm = if ($WhisperModel) { $WhisperModel } else { "small" }
     Say "Downloading the Whisper '$wm' speech-recognition model (first time only; 'small' is about 460 MB)"
     & $vpy -c "import sys; from faster_whisper import WhisperModel; WhisperModel(sys.argv[1], device='cpu', compute_type='int8'); print('ok')" $wm
     if ($LASTEXITCODE -ne 0) { Warn "Could not download Whisper now; it will try again on first use." }
 } else {
-    $missing = @("kokoro-v1.0.onnx", "voices-v1.0.bin") | Where-Object { -not (Test-Path (Join-Path $InstallDir $_)) }
+    $missing = @("kokoro-v1.0.int8.onnx", "voices-v1.0.bin") | Where-Object { -not (Test-Path (Join-Path $InstallDir $_)) }
+    if ($missing -contains "kokoro-v1.0.int8.onnx" -and (Test-Path (Join-Path $InstallDir "kokoro-v1.0.onnx"))) { $missing = $missing | Where-Object { $_ -ne "kokoro-v1.0.int8.onnx" } }
     if ($missing) { Warn "Models not downloaded (-SkipModels). Put $($missing -join ' and ') in $InstallDir before using it." }
     else { Say "Models already in place (skipped the download)" }
 }

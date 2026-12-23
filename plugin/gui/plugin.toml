@@ -1,6 +1,6 @@
 id = "local-voice"
 name = "Local Voice"
-version = "0.2.0"
+version = "0.2.1"
 contract = "1.20"
 description = "Talk button (dictation) and a spoken-replies switch for OpenCode Desktop, using a local voice service (Kokoro + Whisper, CPU only). Nothing leaves your computer."
 license = "MIT"
